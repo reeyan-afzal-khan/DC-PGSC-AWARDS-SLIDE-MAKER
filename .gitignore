@@ -1,58 +1,12 @@
-# Private event inputs, offline selector builds and exports
-/local/
-/private/
-/exports/
-Nominants/
-media/
-~$*
-*.html
-!web/index.html
-*.xlsx
-*.xls
-*.xlsm
-*.xlsb
-*.csv
-*.ppt
-*.pptx
-*.ppsx
-*.pptm
-*.pdf
-*.json
-*.jpg
-*.jpeg
-*.png
-*.webp
-*.heic
-*.mp4
-*.webm
-*.m4v
-*.mov
-*.mp3
-*.m4a
-*.wav
-*.zip
-
-# Only these two fictional examples belong in Git.
-!/samples/DG_PGSC_Awards_Sheet.xlsx
-!/samples/DC-PG Awards - Sample.pptx
-
-# The reusable theme has five small, non-personal images.
-!/theme/dc-logo.png
-!/theme/image2.png
-!/theme/image3.png
-!/theme/reveal-ring.png
-!/theme/sky.jpg
-
 # Development files
 .claude/
 node_modules/
 .build/
 sources/
-android/keys/
-android/keystore.properties
 .DS_Store
 ._*
 __pycache__/
 *.py[cod]
 .venv/
+
 
