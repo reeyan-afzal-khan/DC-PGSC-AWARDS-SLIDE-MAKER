@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src blob: data:;media-src blob:;style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';object-src 'none'"><title>DC-PG Awards 2026 · All awards selector</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand">DC-PG Awards 2026</div>
+<div class="actions"><button id="load">Load setup</button><button id="save">Save setup</button><button id="upload" class="gold">Import Excel</button></div>
+</div></header>
+<main class="wrap">
+<div class="topline"><div><h1>Award reveals</h1><p id="summary" role="status">Loading local files…</p></div>
+<div class="actions"><button id="last" class="outline">Show winner</button><button id="all" class="dark">Play all five</button></div></div>
+<div id="notice" hidden role="status"></div>
+<div id="rosterUpdate" hidden><span id="updateInfo"></span> <button id="useCurrent" class="outline">Use updated roster</button></div>
+<div id="rosterBar"><div class="actions"><span id="filename"></span><span id="matchCount"></span></div><div class="actions"><button class="link" id="photos">Match photos</button><button class="link" id="add">+ Add nominee</button></div></div>
+<details id="warnings" hidden><summary></summary><ul></ul></details>
+<nav id="tabs" aria-label="Award categories"></nav>
+<section id="displayOptions" aria-label="Presentation settings">
+<label>Layout<select id="layoutMode"><option value="auto">Automatic</option><option value="one">One row</option><option value="two">Two rows</option></select></label>
+<label>Nominee order<select id="orderMode"><option value="roster">Workbook</option><option value="az">A–Z</option><option value="shuffle">Shuffled</option></select></label>
+<button id="reshuffle" class="outline" title="Shuffle nominee positions again" hidden>Shuffle again</button>
+<label>Reveal speed<select id="rate"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+<label>After each winner<select id="walk"><option value="0">Wait for presenter</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option><option value="90">90 seconds</option><option value="120">2 minutes</option></select></label>
+<button class="link" id="resetView">Reset display</button>
+</section>
+<div class="columns">
+<div>
+<section class="screen">
+<canvas id="stage" width="1920" height="1080" aria-label="Live slide preview"></canvas>
+<div class="controls"><button class="gold" id="play">Play</button><button id="again" title="Restart" aria-label="Restart">↺</button><input id="seek" type="range" min="0" step=".02" value="0" max="19" aria-label="Playback position"><output id="time">0:00</output><button id="audio">Mute</button><button id="present">Full screen</button></div>
+</section>
+<div class="toolrow"><div class="actions"><button id="first" class="link">Nominees</button><button id="seeResearch" class="link" hidden>Achievements</button><button id="next" class="link">Next award →</button></div><div class="actions">
+<button id="record" class="link">Save video</button><button id="pair" class="link">Save this award</button></div></div>
+<section id="timing">
+<p id="walkHelp"></p><p id="cue" role="status"></p>
+</section>
+<section id="ranking"></section>
+</div>
+<aside><div class="heading"><h2 id="title">Nominees</h2><span id="badge"></span></div>
+<p id="rule"></p><div id="people"></div>
+<div id="editWin" hidden>
+<div class="heading"><label for="highlight" id="hlLabel">Winner highlight</label><small id="counter"></small></div>
+<textarea maxlength="140" rows="3" id="highlight" placeholder="Optional achievement to display below the winner’s programme"></textarea>
+<button id="resetText" class="link">Restore wording</button><details id="source"><summary>View submitted evidence</summary><div id="proof"></div></details>
+<section id="research" hidden>
+<div class="heading"><label for="achievements">Research achievements</label><small id="pageCount"></small></div>
+<p>Shown after the winner. Enter one item per line. Use an em dash (—) before a journal or event name.</p>
+<p id="researchNote" role="status" hidden></p>
+<textarea rows="6" id="achievements" placeholder="Enter an achievement to add the next slide"></textarea>
+<div class="actions"><button id="resetList" class="link">Restore list</button><button id="refreshList" class="link">Update from Excel</button><input id="researchFile" type="file" accept=".xlsx" hidden><button id="earlierList" class="link" hidden>Use longer saved list</button></div>
+<div class="actions" id="previewPages"><button id="viewList" class="outline">Show achievements</button><button id="prevPage" aria-label="Previous achievements page">←</button><span id="currentPage"></span><button id="nextPage" aria-label="Next achievements page">→</button></div>
+</section>
+</div>
+<p id="nextHelp"></p>
+</aside>
+</div>
+<section class="export">
+<div class="heading"><h2>Save to PowerPoint</h2><div class="actions">
+<button id="nomOnly" class="outline">Nominees only</button><button id="awards" class="outline">Save all awards</button><button id="full" class="dark">Save full deck</button></div></div>
+<p id="exportHint"></p>
+<label id="motionRow"><input type="checkbox" id="motion" checked> Include background videos and music in the award reveals</label>
+<input id="template" type="file" hidden accept=".pptx">
+</section>
+<footer><label>Event label <input id="event" maxlength="25" value="PG AWARDS 2026"></label><span id="privacy">All files stay on this computer.</span></footer>
+</main>
+<dialog id="edit"><form id="form">
+<div class="heading"><h2 id="modalTitle">Add nominee</h2><button class="link" type="button" id="cancel">Close</button></div>
+<div class="topform"><div><img id="avatar" alt=""><button class="link" type="button" id="choosePhoto">Choose photo</button><button class="link" type="button" id="clearPhoto">Use initials</button></div>
+<div><label>Full name<input id="name" required maxlength="52" autocomplete="off"></label>
+<label>Programme<select id="degree"><option>PhD</option><option>MSc</option></select></label></div></div>
+<fieldset id="flags"><legend>Nominations</legend><label><input type="checkbox" value="research">Research Excellence</label><label><input type="checkbox" value="impact">High Impact Paper</label><label><input type="checkbox" value="innovation">Innovation &amp; Translation</label><label><input type="checkbox" value="leadership">Leadership &amp; Service</label></fieldset>
+<div id="paperPane">
+<div class="heading"><h3>Journal papers</h3><button class="link" type="button" id="newPaper">Add paper</button></div>
+<p>Only Web of Science Q1 papers with an impact factor above 3.0 qualify. Check the journal, year and ranking before you confirm.</p>
+<output id="qualification" aria-live="polite"></output>
+<div id="papers"></div></div>
+<p id="formError"></p><div class="formEnd"><button type="button" class="link" id="remove">Remove nominee</button><button class="dark" type="submit">Save changes</button></div>
+</form></dialog>
+<input type="file" id="sheet" hidden accept=".xlsx"><input type="file" hidden id="setup" accept=".json">
+<input id="photo" type="file" hidden accept="image/*"><input type="file" id="batch" multiple accept="image/*" hidden>
+<!--BUNDLE-->
+</body></html>

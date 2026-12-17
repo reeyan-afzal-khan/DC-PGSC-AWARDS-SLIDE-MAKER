@@ -1,0 +1,87 @@
+:root{background:#f9f8f4;--navy:#0a2c45;--muted:#506579;--line:#d2d9dd;--gold:#ecc779}
+header{border-bottom-color:#b49555}
+.bar{min-height:65px}.brand{font-size:26px}
+.topline{margin:21px 0 14px}
+#rosterBar{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);margin-bottom:12px;padding:8px 0 0;gap:7px 22px;flex-wrap:wrap}
+#rosterBar .actions{gap:16px}
+#filename,#matchCount{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+#filename{color:var(--navy);font-weight:600}
+#filename:before{content:"";display:inline-block;width:8px;height:8px;background:#177361;border-radius:50%;margin:0 7px 1px 0}
+#rosterBar button,#resetText{font-size:13px}
+#warnings{margin-top:0;margin-bottom:16px;padding:0;background:transparent}
+#warnings summary{font-size:13px;padding:0 1px;color:#86622f;font-weight:500}
+#warnings[open]{padding:12px 18px;background:#fff2db}
+nav button{padding:11px 16px}
+nav button.active{background:#fff4d9}
+nav small{line-height:1.7}
+.screen{box-shadow:0 6px 22px #06223818}
+aside{min-width:0}
+#people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 7px;margin:10px 0 17px}
+.person{padding:6px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 3px;align-items:center}
+.person label{display:grid;grid-column:1/-1;grid-template-columns:35px 1fr 17px;gap:7px;align-items:center}
+.person .who{display:contents}
+.person label input{grid-row:1/3;grid-column:3;width:15px;height:15px;margin:0;justify-self:end}
+.person img{width:35px;height:35px;grid-row:1/3;grid-column:1}
+.person .who b{font-size:14px;line-height:1.25;grid-column:2;align-self:end}
+.person .who small{font-size:12px;grid-column:2;grid-row:2;align-self:start}
+.person .link{font-size:12px;justify-self:end;grid-column:2;padding:0 1px 2px;text-underline-offset:2px}
+.person label{row-gap:3px}
+.person.selected{background:#fff4d9}
+#resetText{margin-top:4px}
+#timing{border-top:1px solid var(--line);padding-top:14px}
+#ranking:not(:empty){display:flex;flex-direction:column}
+#tabs{margin-bottom:12px}
+@media(max-width:940px){
+ #tabs{grid-template-columns:repeat(6,minmax(0,1fr));overflow:visible}
+ #tabs button{grid-column:span 2;padding:8px;overflow:hidden}
+ #tabs button:nth-child(n+4){grid-column:span 3;border-top:1px solid var(--line)}
+ #tabs button:nth-child(3){border-right:none}
+ #tabs b{font-size:14px}#tabs small{font-size:12px}
+}
+@media(max-width:570px){#tabs b:before{display:none}#tabs button{padding:7px}#tabs small{font-size:11px}}
+#displayOptions{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px;margin-bottom:18px}
+#displayOptions label{font-size:13px;display:flex;align-items:center;gap:8px}
+#displayOptions select{padding:7px 9px;font-size:14px;width:auto;margin:0;cursor:pointer}
+#displayOptions button{font-size:13px}
+#reshuffle{padding:7px 10px}
+#resetView{margin-left:auto}
+#play{white-space:nowrap}
+@media(max-width:920px){#displayOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#displayOptions label{display:block}#displayOptions select{display:block;width:100%;margin-top:4px}#reshuffle{grid-row:3}#resetView{grid-row:3;grid-column:2}}
+@media(max-height:820px) and (min-width:941px){.topline{margin:10px 0 9px}#displayOptions{margin-bottom:10px}#rosterBar{margin-bottom:6px}#warnings{margin-bottom:9px}#tabs{margin-bottom:8px}.topline h1{font-size:31px}.screen{max-width:min(100%,calc((100vh - 92px)*1.7778))}}
+#timing .heading{justify-content:flex-start;gap:14px;flex-wrap:wrap}
+#timing select,#ranking select{width:auto;font-size:14px;padding:6px 10px;cursor:pointer}
+#walkHelp,#ranking>p{font-size:13px}
+#cue:not(:empty){margin-top:8px;font-size:14px;color:#146357;font-weight:600}
+.rankHead{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;margin-bottom:7px}
+.rankHead label{display:flex;gap:10px;align-items:center}
+.rank .orderButtons{display:flex;gap:4px}
+.previewButtons{display:flex;gap:6px}
+@media(max-width:1180px){.previewButtons{flex-direction:column;gap:0}.previewButtons .link{padding:2px 3px}}
+.orderButtons button{width:33px;height:32px;padding:0;border:1px solid #c7cfd4;background:white;font:17px Arial}
+.rank input.score{width:86px;background:white;border:1px solid #b5c3cb;border-radius:5px;padding:7px 5px;font-size:14px}
+.rank .scoreBox{font-size:12px;color:#536878;display:flex;gap:7px;align-items:center}
+.rank .scoreBox input{margin:0}
+@media(max-width:540px){.rank{gap:6px;padding:9px 1px}.rank img,.rank .scoreBox span{display:none}.rank .who b{font-size:13px}.rank input.score{width:68px}.rank .link{font-size:12px}.rank .orderButtons button{width:28px}.rank .who small{font-size:12px}}
+#summary,#rule,#exportHint{line-height:1.4}
+#rule{font-size:13px}
+#source summary{font-size:13px}
+.export{margin:18px 0 0;padding:19px 0}
+.export .heading{flex-wrap:wrap}
+.export p{margin-top:0}
+footer{margin:0}
+#research{margin-top:18px;padding-top:16px;border-top:1px solid #cbd7e0}
+#research p{font-size:13px;line-height:1.45;margin:7px 0 9px;color:#47617b}
+#research #researchNote{color:#895306}
+#research textarea{width:100%;font:14px/1.5 Arial,sans-serif;resize:vertical;min-height:110px}
+#research .actions{flex-wrap:wrap;gap:8px 15px}
+#previewPages{margin-top:9px}
+#previewPages button{font-size:14px;padding:8px 12px}
+#currentPage{font-size:13px}
+#research [hidden],#research[hidden]{display:none}
+#seeResearch[hidden]{display:none}
+#rosterUpdate:not([hidden]){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:10px 0;padding:10px 15px;background:#fff3d8;color:#533d12;border-left:3px solid #c68b29;font-size:14px}
+#rosterUpdate button{font-size:14px;padding:7px 12px}
+#research #researchNote{overflow-wrap:anywhere}
+@media(min-width:941px) and (max-width:1210px){.person label{grid-template-columns:27px 1fr 14px;gap:4px}.person img{width:27px;height:27px}.person .who b{font-size:13px}.person .who small{font-size:11.5px}.person{padding:5px}}
+@media(max-width:640px){.brand{font-size:21px}.bar{padding:10px 0}.topline{margin-top:16px}#rosterBar .actions{gap:5px 14px}#people{grid-template-columns:1fr}.person{display:flex;padding:9px}.person label{flex:1}.person .link{margin-left:12px}.person .who small{font-size:13px}.toolrow .actions{gap:9px}.toolrow button{font-size:13px}.export .heading{gap:10px}#privacy{line-height:1.5}}
+
