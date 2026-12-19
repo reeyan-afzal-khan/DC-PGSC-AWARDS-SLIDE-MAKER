@@ -1,4 +1,7 @@
 'use strict';
+// Reads and writes Office files in the browser: a small ZIP reader, a ZIP writer and XML helpers.
+const pptxType='application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const xlsxType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 function parseXml(s){
  if(/<!DOCTYPE/i.test(s))throw Error('This XML file uses an unsupported document type.');
  const doc=new DOMParser().parseFromString(s,'application/xml');
@@ -73,11 +76,13 @@ async function readArchive(file){
   if(crc32(data)!==part.crc)bad();
   return data
  }
- const xml=async k=>parseXml(decoder.decode(await bytes(k)));
- return {list,map,bytes,xml,file};
+ const text=async k=>decoder.decode(await bytes(k)),xml=async k=>parseXml(await text(k));
+ return {list,map,bytes,text,xml,file};
 }
 function escapeText(s){return s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}
-function makeZIP(files,file,kept){
+const escapeAttr=s=>escapeText(String(s)).replaceAll('"','&quot;').replace(/\s+/g,' ');
+// Unchanged parts of an existing file are copied across without unpacking them.
+function makeZIP(files,{file=null,kept=[],type=pptxType}={}){
  const body=[],cd=[];let bytes=0,cdsize=0;
  let start=-1,end=-1;
  const flush=()=>{if(start>=0){body.push(file.slice(start,end));start=-1}};
@@ -97,9 +102,9 @@ function makeZIP(files,file,kept){
   c.set(head.subarray(4,30),6);put32(c,42,bytes);c.set(label,46);
   body.push(head,raw);bytes+=head.length+raw.length;cd.push(c);cdsize+=c.length;
  }
- if(bytes+cdsize+22>=4294967295)throw Error('The file exceeds the PowerPoint export size limit.');
+ if(bytes+cdsize+22>=4294967295)throw Error('The file is larger than 4 GB. Remove a large video and try again.');
  const footer=new Uint8Array(22);put32(footer,0,0x06054b50);put16(footer,8,cd.length);put16(footer,10,cd.length);put32(footer,12,cdsize);put32(footer,16,bytes);
- const out=new Blob([...body,...cd,footer],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
+ const out=new Blob([...body,...cd,footer],{type});
  if(out.size!==bytes+cdsize+22)throw Error('Could not assemble the complete file.');
  return out;
 }

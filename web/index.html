@@ -2,34 +2,37 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src blob: data:;media-src blob:;style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';object-src 'none'"><title>DC-PG Awards 2026 · All awards selector</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src blob: data:;media-src blob:;style-src 'self' 'unsafe-inline' file:;script-src 'self' file:;base-uri 'none';object-src 'none';form-action 'none'">
+<title>Award Slide Maker</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="event.css">
 </head>
 <body>
 <header><div class="wrap bar">
-<div class="brand">DC-PG Awards 2026</div>
-<div class="actions"><button id="load">Load setup</button><button id="save">Save setup</button><button id="upload" class="gold">Import Excel</button></div>
+<div class="brand">Award Slide Maker</div>
+<div class="actions"><button id="openSettings">Settings</button><button id="load">Load setup</button><button id="save">Save setup</button><button id="upload" class="gold">Import Excel</button></div>
 </div></header>
 <main class="wrap">
-<div class="topline"><div><h1>Award reveals</h1><p id="summary" role="status">Loading local files…</p></div>
-<div class="actions"><button id="last" class="outline">Show winner</button><button id="all" class="dark">Play all five</button></div></div>
+<div class="topline"><div><h1 id="eventName">Award reveals</h1><p id="summary" role="status">Loading…</p></div>
+<div class="actions"><button id="last" class="outline">Show winner</button><button id="all" class="dark">Play all</button></div></div>
+<div id="sampleNote" hidden><span>This is a sample event with made-up nominees. Try it out, then bring in your own.</span><span class="actions"><button id="ownBook" class="outline">Import my workbook</button><button id="newEvent" class="outline">Start a new event</button></span></div>
 <div id="notice" hidden role="status"></div>
-<div id="rosterUpdate" hidden><span id="updateInfo"></span> <button id="useCurrent" class="outline">Use updated roster</button></div>
 <div id="rosterBar"><div class="actions"><span id="filename"></span><span id="matchCount"></span></div><div class="actions"><button class="link" id="photos">Match photos</button><button class="link" id="add">+ Add nominee</button></div></div>
 <details id="warnings" hidden><summary></summary><ul></ul></details>
-<nav id="tabs" aria-label="Award categories"></nav>
-<section id="displayOptions" aria-label="Presentation settings">
+<nav id="tabs" aria-label="Awards"></nav>
+<section id="displayOptions" aria-label="Presentation options">
 <label>Layout<select id="layoutMode"><option value="auto">Automatic</option><option value="one">One row</option><option value="two">Two rows</option></select></label>
 <label>Nominee order<select id="orderMode"><option value="roster">Workbook</option><option value="az">A–Z</option><option value="shuffle">Shuffled</option></select></label>
 <button id="reshuffle" class="outline" title="Shuffle nominee positions again" hidden>Shuffle again</button>
-<label>Reveal speed<select id="rate"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+<label>Nominee slide<select id="lead"><option value="0">Automatic</option><option value="8">8 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option><option value="wait">Wait for presenter</option></select></label>
 <label>After each winner<select id="walk"><option value="0">Wait for presenter</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option><option value="90">90 seconds</option><option value="120">2 minutes</option></select></label>
-<button class="link" id="resetView">Reset display</button>
+<label>Speed<select id="rate"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+<button class="link" id="resetView">Reset</button>
 </section>
 <div class="columns">
 <div>
 <section class="screen">
-<canvas id="stage" width="1920" height="1080" aria-label="Live slide preview"></canvas>
-<div class="controls"><button class="gold" id="play">Play</button><button id="again" title="Restart" aria-label="Restart">↺</button><input id="seek" type="range" min="0" step=".02" value="0" max="19" aria-label="Playback position"><output id="time">0:00</output><button id="audio">Mute</button><button id="present">Full screen</button></div>
+<canvas id="stage" width="1920" height="1080" aria-label="Slide preview"></canvas>
+<div class="controls"><button class="gold" id="play">Play</button><button id="again" title="Restart" aria-label="Restart">↺</button><input id="seek" type="range" min="0" step=".02" value="0" max="19" aria-label="Playback position"><output id="time">0:00</output><button id="audio" hidden>Mute</button><button id="present">Full screen</button></div>
 </section>
 <div class="toolrow"><div class="actions"><button id="first" class="link">Nominees</button><button id="seeResearch" class="link" hidden>Achievements</button><button id="next" class="link">Next award →</button></div><div class="actions">
 <button id="record" class="link">Save video</button><button id="pair" class="link">Save this award</button></div></div>
@@ -39,17 +42,19 @@
 <section id="ranking"></section>
 </div>
 <aside><div class="heading"><h2 id="title">Nominees</h2><span id="badge"></span></div>
-<p id="rule"></p><div id="people"></div>
+<p id="rule"></p><button id="topScores" class="link" hidden></button><div id="people"></div>
+<details id="existing" hidden><summary>Add from roster</summary><div class="actions"><select id="restorePerson" aria-label="Existing nominee"></select><button id="addExisting" class="outline">Add to this award</button></div></details>
 <div id="editWin" hidden>
 <div class="heading"><label for="highlight" id="hlLabel">Winner highlight</label><small id="counter"></small></div>
-<textarea maxlength="140" rows="3" id="highlight" placeholder="Optional achievement to display below the winner’s programme"></textarea>
+<textarea maxlength="240" rows="3" id="highlight" placeholder="Optional achievement shown below the winner’s name"></textarea>
+<label id="captionRow">Line above the name<input id="captionText" maxlength="80"></label>
 <button id="resetText" class="link">Restore wording</button><details id="source"><summary>View submitted evidence</summary><div id="proof"></div></details>
 <section id="research" hidden>
-<div class="heading"><label for="achievements">Research achievements</label><small id="pageCount"></small></div>
+<div class="heading"><label for="achievements">Achievement slides</label><small id="pageCount"></small></div>
 <p>Shown after the winner. Enter one item per line. Use an em dash (—) before a journal or event name.</p>
 <p id="researchNote" role="status" hidden></p>
 <textarea rows="6" id="achievements" placeholder="Enter an achievement to add the next slide"></textarea>
-<div class="actions"><button id="resetList" class="link">Restore list</button><button id="refreshList" class="link">Update from Excel</button><input id="researchFile" type="file" accept=".xlsx" hidden><button id="earlierList" class="link" hidden>Use longer saved list</button></div>
+<div class="actions"><button id="resetList" class="link">Restore list</button><button id="refreshList" class="link">Update from Excel</button></div>
 <div class="actions" id="previewPages"><button id="viewList" class="outline">Show achievements</button><button id="prevPage" aria-label="Previous achievements page">←</button><span id="currentPage"></span><button id="nextPage" aria-label="Next achievements page">→</button></div>
 </section>
 </div>
@@ -58,27 +63,115 @@
 </div>
 <section class="export">
 <div class="heading"><h2>Save to PowerPoint</h2><div class="actions">
-<button id="nomOnly" class="outline">Nominees only</button><button id="awards" class="outline">Save all awards</button><button id="full" class="dark">Save full deck</button></div></div>
+<button id="nomOnly" class="outline">Nominees only</button><button id="full" class="outline">Add to an existing deck</button><button id="awards" class="dark">Save all awards</button></div></div>
 <p id="exportHint"></p>
-<label id="motionRow"><input type="checkbox" id="motion" checked> Include background videos and music in the award reveals</label>
-<input id="template" type="file" hidden accept=".pptx">
+<label id="motionRow" hidden><input type="checkbox" id="motion" checked> Include the music and winner video</label>
+<button id="winnersList" class="link">Download the winners list for certificates (.csv)</button>
 </section>
-<footer><label>Event label <input id="event" maxlength="25" value="PG AWARDS 2026"></label><span id="privacy">All files stay on this computer.</span></footer>
+<footer><span id="privacy">All files stay on this computer.</span></footer>
 </main>
-<dialog id="edit"><form id="form">
+
+<dialog id="edit"><form id="form" method="dialog">
 <div class="heading"><h2 id="modalTitle">Add nominee</h2><button class="link" type="button" id="cancel">Close</button></div>
 <div class="topform"><div><img id="avatar" alt=""><button class="link" type="button" id="choosePhoto">Choose photo</button><button class="link" type="button" id="clearPhoto">Use initials</button></div>
-<div><label>Full name<input id="name" required maxlength="52" autocomplete="off"></label>
-<label>Programme<select id="degree"><option>PhD</option><option>MSc</option></select></label></div></div>
-<fieldset id="flags"><legend>Nominations</legend><label><input type="checkbox" value="research">Research Excellence</label><label><input type="checkbox" value="impact">High Impact Paper</label><label><input type="checkbox" value="innovation">Innovation &amp; Translation</label><label><input type="checkbox" value="leadership">Leadership &amp; Service</label></fieldset>
+<div><label>Full name<input id="name" required maxlength="80" autocomplete="off" autofocus></label>
+<label>Programme or role<input id="degree" maxlength="40" list="programmes" autocomplete="off"></label><datalist id="programmes"></datalist>
+<label>Department or organisation<input id="place" maxlength="80" autocomplete="off"></label></div></div>
+<div id="cropRow" hidden><label>Zoom<input type="range" id="cropZoom" min="1" max="3" step=".01"></label><label>Left or right<input type="range" id="cropX" min="0" max="1" step=".01"></label><label>Up or down<input type="range" id="cropY" min="0" max="1" step=".01"></label></div>
+<fieldset id="flags"><legend>Nominations</legend></fieldset>
 <div id="paperPane">
 <div class="heading"><h3>Journal papers</h3><button class="link" type="button" id="newPaper">Add paper</button></div>
-<p>Only Web of Science Q1 papers with an impact factor above 3.0 qualify. Check the journal, year and ranking before you confirm.</p>
+<p id="paperRule"></p>
 <output id="qualification" aria-live="polite"></output>
 <div id="papers"></div></div>
-<p id="formError"></p><div class="formEnd"><button type="button" class="link" id="remove">Remove nominee</button><button class="dark" type="submit">Save changes</button></div>
+<p id="formError" role="alert"></p><div class="formEnd"><button type="button" class="link" id="remove">Remove from this award only</button><button class="dark" type="submit">Save changes</button></div>
 </form></dialog>
-<input type="file" id="sheet" hidden accept=".xlsx"><input type="file" hidden id="setup" accept=".json">
-<input id="photo" type="file" hidden accept="image/*"><input type="file" id="batch" multiple accept="image/*" hidden>
-<!--BUNDLE-->
+
+<dialog id="settings" aria-labelledby="settingsTitle">
+<div class="heading"><h2 id="settingsTitle">Settings</h2><button class="dark" id="closeSettings">Done</button></div>
+<div id="settingPages"><button data-page="event">Event</button><button data-page="awards">Awards</button><button data-page="style">Style</button><button data-page="media">Music and video</button><button data-page="files">Files</button></div>
+<p id="settingsNote" role="status" hidden></p>
+<section data-for="event">
+<label>Event label<input data-model="event" maxlength="40" placeholder="Staff Awards 2027"><small>Top right of every slide</small></label>
+<label>Department or organisation<input data-model="organisation" maxlength="80"><small>Beside the winner’s programme or role</small></label>
+<label>Announcement<input data-model="cue" maxlength="60"><small>Shown just before each winner</small></label>
+<fieldset class="titles" data-title="opening"><label class="check"><input type="checkbox"> Opening slide</label><input data-part="small" maxlength="80" placeholder="Small line above the title" aria-label="Opening, small line"><input data-part="title" maxlength="80" placeholder="Title" aria-label="Opening, title"><input data-part="text" maxlength="160" placeholder="Line below the title" aria-label="Opening, line below"></fieldset>
+<fieldset class="titles" data-title="closing"><label class="check"><input type="checkbox"> Closing slide</label><input data-part="small" maxlength="80" placeholder="Small line above the title" aria-label="Closing, small line"><input data-part="title" maxlength="80" placeholder="Title" aria-label="Closing, title"><input data-part="text" maxlength="160" placeholder="Line below the title" aria-label="Closing, line below"></fieldset>
+</section>
+<section data-for="awards">
+<p>Awards are presented in this order. Select one to change it.</p>
+<div id="awardList"></div>
+<div class="actions"><button class="outline" id="addAward">+ Add award</button><button class="link" id="matchAgain" hidden>Match the workbook again</button></div>
+<div id="awardForm">
+<label>Award title<input data-award="title" maxlength="120"><small>As it should appear on the slides</small></label>
+<div class="pairs"><label>Short name<input data-award="label" maxlength="30"><small>For its tab</small></label>
+<label>Workbook column<input data-award="column" maxlength="80"><small>Heading in your Excel file</small></label></div>
+<label>Who receives it<select data-award="select"></select></label>
+<label>Reveal<select data-award="reveal"></select></label>
+<div class="pairs" data-when="papers"><label>Journal indexing<select data-award="index"><option value="q1">Web of Science Q1 only</option><option value="wos">Any Web of Science journal</option><option value="any">Any journal</option></select></label>
+<label>Impact factor<span class="joined"><select data-award="strict" aria-label="Comparison"><option value="true">above</option><option value="false">at least</option></select><input data-award="minimum" type="number" min="0" step="0.1" aria-label="Minimum impact factor"></span></label></div>
+<label class="check" data-when="ranked"><input type="checkbox" data-award="lastFirst"> Build up to 1st place</label>
+<label class="check" data-when="group"><input type="checkbox" data-award="selectedOnly"> Show only the recipients on the group slide</label>
+<label class="check"><input type="checkbox" data-award="pages"> Add achievement slides after the winner</label>
+<label data-when="pages">Title of the achievement slides<input data-award="pagesTitle" maxlength="60"></label>
+<details><summary>Wording and eligibility</summary>
+<label>Heading above the nominees<input data-award="heading" maxlength="40"></label>
+<label>Small note below the heading<input data-award="note" maxlength="90"></label>
+<label data-when="plain">Line above the winner’s name<input data-award="caption" maxlength="60"></label>
+<label data-when="ranked">Own names for the places<input data-award="places" maxlength="160" placeholder="Gold, Silver, Bronze"></label>
+<label>Programmes or roles that can win<input data-award="only" maxlength="160" placeholder="Everyone"><small>Separate with commas. Awards with the same workbook column can split it, for example MSc and PhD.</small></label></details>
+<div class="actions"><button class="link" id="copyAward">Duplicate</button><button class="link danger" id="dropAward">Delete this award</button></div>
+</div>
+</section>
+<section data-for="style">
+<div id="swatches" role="radiogroup" aria-label="Colours"></div>
+<div class="pairs" id="ownColours"><label>Background colour<input type="color" data-look="base"></label><label>Accent colour<input type="color" data-look="accent"></label></div>
+<label>Heading font<select data-look="font"></select></label>
+<div class="item"><div><b>Background picture</b><small id="backgroundName">Standard background</small></div><div class="actions"><button class="outline" id="chooseBackground">Choose</button><button class="link" id="clearBackground">Remove</button></div></div>
+<label id="shadeRow">Darken the picture<input type="range" data-look="shade" min="0" max="90"></label>
+<div class="item"><div><b>Logo</b><small id="logoName">No logo</small></div><div class="actions"><button class="outline" id="chooseLogo">Choose</button><button class="link" id="clearLogo">Remove</button></div></div>
+<label id="logoRow">Logo colours<select data-look="logoStyle"><option value="original">Original</option><option value="white">All white</option><option value="panel">On a white panel</option></select></label>
+</section>
+<section data-for="media">
+<p>Both are optional. They stay in this browser and go into exported PowerPoint files, not into saved setups.</p>
+<div class="item"><div><b>Music</b><small id="musicName">None</small></div><div class="actions"><button class="outline" id="chooseMusic">Choose</button><button class="link" id="clearMusic">Remove</button></div></div>
+<p>Starts with the nominees and continues while the winner appears. Not used when everyone is shown together first.</p>
+<div class="item"><div><b>Video behind the winner</b><small id="filmName">None</small></div><div class="actions"><button class="outline" id="chooseFilm">Choose</button><button class="link" id="clearFilm">Remove</button></div></div>
+<label class="check"><input type="checkbox" data-look="filmRing"> The video already has a ring around the photo</label>
+</section>
+<section data-for="files">
+<div class="item"><div><b>Template for future events</b><small>Awards, wording and style, without nominees</small></div><button class="outline" id="saveTemplate">Save</button></div>
+<div class="item"><div><b>Blank workbook</b><small>An Excel file with one column for each award</small></div><button class="outline" id="saveBlank">Download</button></div>
+<div class="item"><div><b>Clear nominees</b><small>Keep the awards and style</small></div><button class="outline" id="clearPeople">Clear</button></div>
+<div class="item"><div><b>New event</b><small>Start with one empty award</small></div><button class="outline" id="startOver">Start</button></div>
+<div class="item"><div><b>Sample event</b><small>Made-up nominees for trying the tool</small></div><button class="outline" id="openSample">Open</button></div>
+</section>
+</dialog>
+
+<dialog id="match"><form method="dialog" id="matchForm">
+<div class="heading"><h2>Check the import</h2></div>
+<p id="matchText"></p>
+<div id="matchRows"></div>
+<label class="check" id="dropRow"><input type="checkbox" id="dropAwards"><span id="dropText"></span></label>
+<fieldset id="keepRow"><label class="check"><input type="radio" name="keep" value="yes" checked> Update this event. Keep photos, winners and edits for people who are still listed.</label><label class="check"><input type="radio" name="keep" value="no"> Start again from this workbook. Keep photos only.</label></fieldset>
+<div class="formEnd"><button type="button" class="link" id="cancelMatch">Cancel</button><button class="dark" type="submit">Import</button></div>
+</form></dialog>
+
+<dialog id="deck"><form method="dialog" id="deckForm">
+<div class="heading"><h2>Add to an existing deck</h2></div>
+<p id="deckText"></p>
+<label class="check"><input type="radio" name="place" value="replace"> Replace the old award slides</label>
+<div class="pairs" id="replaceRow"><label>From<select id="deckFrom"></select></label><label>To<select id="deckTo"></select></label></div>
+<label class="check"><input type="radio" name="place" value="insert"> Insert without replacing anything</label>
+<label id="insertRow">After<select id="deckAfter"></select></label>
+<p>Your file is not changed. All other slides, notes and videos are copied as they are.</p>
+<div class="formEnd"><button type="button" class="link" id="cancelDeck">Cancel</button><button class="dark" type="submit">Create the new deck</button></div>
+</form></dialog>
+
+<input type="file" id="sheet" hidden accept=".xlsx,.xlsm,.csv"><input type="file" id="listSheet" hidden accept=".xlsx,.xlsm">
+<input type="file" id="setup" hidden accept=".json"><input type="file" id="photo" hidden accept="image/*"><input type="file" id="batch" hidden multiple accept="image/*">
+<input type="file" id="template" hidden accept=".pptx"><input type="file" id="backgroundFile" hidden accept="image/*"><input type="file" id="logoFile" hidden accept="image/*">
+<input type="file" id="musicFile" hidden accept=".mp3,.m4a,.wav"><input type="file" id="filmFile" hidden accept=".mp4,.mov,.m4v">
+<script src="office.js"></script><script src="theme.js"></script><script src="rules.js"></script><script src="model.js"></script><script src="look.js"></script><script src="scene.js"></script>
+<script src="workbook.js"></script><script src="achievements.js"></script><script src="slides.js"></script><script src="show.js"></script><script src="editor.js"></script><script src="settings.js"></script>
 </body></html>

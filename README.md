@@ -1,108 +1,99 @@
-# DC-PGSC Awards Slide Maker
+# Award Slide Maker
 
-Build and run the DC-PG Awards 2026 selector offline. Choose recipients privately, preview the reveals and export the award slides or the full event presentation.
+Make animated nominee and winner slides for an award ceremony from an Excel list. Set up your own awards, choose the winners, present in full screen, and save everything as editable PowerPoint slides or as a video.
 
-## Try the sample
+The tool is one web page. There is nothing to install, it works offline, and your files never leave your computer. It began as the slide maker for the DC-PGSC Awards 2026, and the sample event uses that template.
 
-On Windows with Python 3.10 or newer, double-click [Try sample.cmd](samples/Try%20sample.cmd) or run `Start.cmd --sample`. Open **local/sample.html** in Edge or Chrome if needed. The sample has four fictional nominees. Its saved selections stay separate from the live event and from earlier sample rosters.
+## Start
 
-1. Review the [sample workbook](samples/DG_PGSC_Awards_Sheet.xlsx). Its 13 nominations cover one Masters and two PhD Research Excellence entries, four High Impact entries and three each for Innovation and Leadership. The launcher reads the workbook automatically. To start over, use **Import Excel** and choose the same file.
-2. Choose the recipients below in order. Leave layout and playback at their defaults. Select **Play all five** to preview the result.
-3. Select **Save full deck** and supply the original [sample presentation](samples/DC-PG%20Awards%20-%20Sample.pptx). Save the download under a new name. Use the original template each time.
+1. Download this repository and open **web/index.html** in Edge or Chrome.
+2. A sample event with made-up nominees opens. Select **Play all** to watch it.
+3. Select **Import my workbook** to use your own list, or **Start a new event** to begin with one empty award.
 
-| Award | Selection for the example |
+Your work is kept in the browser between visits. **Save setup** writes a copy that you can open on another computer with **Load setup**. Music and video files are not part of it, so choose those again there.
+
+## Prepare an event
+
+1. **Name the event.** Open **Settings** and fill in the event label, organisation, opening slide and closing slide.
+2. **Add the awards.** Each award has its own title, reveal and way of choosing recipients:
+
+   | Who receives it | Use it for |
+   | --- | --- |
+   | One winner | A single recipient, chosen by you |
+   | Several recipients, no ranking | Service or appreciation awards |
+   | Ranked places | 1st, 2nd and 3rd, or your own names such as Gold and Silver |
+   | Ranked by journal impact factor | Research awards. You set the minimum factor and the indexing |
+
+   Winners can be revealed one at a time with a pause before each, or after one slide that shows everyone. An award can also build up to 1st place, accept only some programmes or roles, and add achievement slides after the winner. One nominee slide fits up to 24 people.
+3. **Choose the style.** Pick a colour style or your own two colours, a heading font, a background picture and a logo. Music and a video behind the winner are optional.
+4. **Import the nominees.** **Settings > Files > Blank workbook** gives you an Excel file with a column for each award. Fill it in and select **Import Excel**.
+5. **Add the photos.** Name each picture after its nominee, then drop them all on the page or use **Match photos**. Nominees without a photo get their initials.
+6. **Choose the winners**, then check the wording and preview each award.
+
+For next year, **Settings > Files > Template for future events** saves the awards, wording and style without any nominees.
+
+## The workbook
+
+Any workbook or CSV file with a header row and a name column will do. The tool finds the right sheet and asks when a column does not match an award.
+
+| Sheet | Columns |
 | --- | --- |
-| Masters | Mira Tan |
-| PhD | Arun Vale |
-| High Impact | Automatic. Leena Park (7.2) followed by Mira Tan (3.5) |
-| Innovation | Leena Park, then Arun Vale |
-| Leadership | Kian Noor, then Mira Tan |
+| Nominees | **Full Name**, then one column for each award with Yes or No. Programme, role, department and organisation are optional. A single **Award** column with one row for each nomination also works, and so do **Highlight**, **Score** and **Place** columns |
+| Submissions (optional) | **Candidate**, **Award category** and **Evidence and achievements**. Submission status and jury score are optional |
 
-The example replaces slides 9–27 with 19 award slides. Mira has one achievement slide and Arun has two. Each multi-recipient reveal removes the previous winner from the roster. Slide 3 contains a four-second playback test. Use the actual event presentation for the safety briefing and anthem. The sample uses initials and the bundled artwork so it works offline without the private photos and background videos.
+From the submissions, the tool drafts a highlight for each winner, the list for the achievement slides, and the journal papers with their impact factors. It only reads what the workbook says, so check every draft against the original evidence before the event.
 
-### Prepare your own workbook
+To see a filled example, open [DG-PG Awards - Sample.xlsx](assets/DG-PG%20Awards%20-%20Sample.xlsx). When you import a newer version of your own workbook, choose **Update this event** to keep the photos, winners and edits.
 
-Make a copy outside the repository. Keep the worksheet names, headers and column order. In **Cleaned Nominees**, edit the names, programmes and Yes/No flags. Copy the templates from **Award Criteria** into column D of **Full Submissions** under the corresponding numbered name. Use your award year for **20xx**. The fictional examples use 2026. Replace each example DOI, date and link. Match each submission status to its nomination flag, then compare **Nominations** and **Submitted** for each person on the dashboard.
+## Present
 
-- **Research Excellence** covers work published in the award year. A short opening sentence can serve as a winner highlight. Follow the book chapter, conference and journal formats. Identify joint work by its entry number to avoid listing it twice. Include authorship position and a Google Scholar profile.
-- **High Impact** uses a separate journal block per paper. Confirm publication in the award year and that the student and supervisor are the first two authors in either order. The selector ranks Web of Science Q1 papers with impact factors above 3.0. Leena’s 7.2 paper outranks her 4.2 paper, so she appears once. Arun’s score is exactly 3.0 and Kian’s paper is Q2, so neither qualifies.
-- **Innovation** uses one numbered block per achievement. Give the type, venue or partner, date, impact and supporting evidence.
-- **Leadership** uses one block per contribution. State the role, initiative, impact on others and service period. Confirm the student was outside the DC-PGSC cabinet.
+Select **Play all** for the whole ceremony or **Full screen** for one award. Keep the setup page off the projector, because it shows the winners.
 
-The **Validation** column shows example review notes. Check the original evidence, publication dates, author order and cabinet status yourself before selecting recipients. The selector reads the supplied information and does not contact publishers or authenticate links.
+| Key | Action |
+| --- | --- |
+| Click, Enter, →, ↓, Page Down | Continue |
+| ←, ↑, Page Up, Backspace | Go back |
+| Space | Pause or resume |
+| B | Black screen |
+| Escape | Leave full screen |
 
-## Start on Windows
+Each winner stays on screen until you continue. To run on a timer, change **Nominee slide** and **After each winner** above the preview.
 
-1. Double-click **Start.cmd** with Python 3.10 or newer installed. No Python packages, Node installation or server are needed to run the editor.
-2. Use Edge or Chrome. If your default browser is different, open **local/DC-PG Awards 2026 - All awards selector.html** directly in Edge or Chrome.
-3. The editor starts with the event selector’s saved roster when available. Each browser can restore a previous session for this file. Choose **Load setup** to bring across private selections from another file or computer.
-4. For a newer roster, save your setup first. Select **Import Excel** or drop the saved workbook onto the page. This starts a new selection. **Use updated roster**, when offered, retains matching choices from an older setup.
-5. Review **Papers** and **Edit**. Use **Match photos** for multiple portraits, or assign one image through **Edit**. Review initials and ambiguous filename matches.
-6. Choose recipients and **Save setup**. Keep the setup screen off the projector.
+## Save to PowerPoint
 
-The generated page contains local images and submission excerpts. Keep it private along with Excel files, saved setups and exports. The browser does not write back to the workbook.
+- **Save all awards** creates one deck with the opening slide, every award and the closing slide. **Save this award** creates just one.
+- **Nominees only** creates slides without any winner details, for sharing before the event.
+- **Add to an existing deck** replaces the award slides in a presentation you already have, or inserts new ones. All other slides, notes and videos stay as they are, and the tool saves a new file. Try it with [DC-PG Awards - Sample.pptx](assets/DC-PG%20Awards%20-%20Sample.pptx).
+- **Save video** records the current award in real time. Each winner stays for 15 seconds unless you set another time.
+- **Download the winners list** gives a CSV file for certificates or a mail merge.
 
-## Present the awards
+Text, photos and animations stay editable. The moving portrait uses the Morph transition, which needs PowerPoint 2019 or Microsoft 365. Older versions show a fade. The standard heading font comes with Microsoft Office, so choose another one in **Settings > Style** if the event computer does not have it. Play the saved deck once on that computer before the ceremony.
 
-| Order | Award | Selection |
-| --- | --- | --- |
-| 1 | Research Excellence, Masters | One recipient, followed by research achievements |
-| 2 | Research Excellence, PhD | One recipient, followed by research achievements |
-| 3 | High Impact Research Paper | Multiple recipients, highest qualifying impact factor first |
-| 4 | Research Innovation and Translation | Multiple recipients, manual order or highest score first |
-| 5 | Leadership and Departmental Services | Multiple recipients, manual order or highest score first |
+## Keep event files private
 
-High Impact requires a named journal, **Web of Science Q1** and an impact factor **above 3.0** on the same paper. Each person appears once with their highest qualifying score. Confirm the journal, date and subject quartile in **Papers**. The editor uses submitted evidence and operator corrections. The workbook’s Validation column is a separate review aid.
+Workbooks, setups, photos and exported decks hold personal data. Keep them outside this repository or in a folder called **event/**, which Git ignores along with every workbook, deck and setup file except the samples. The published website contains only the tool and the sample event.
 
-Use **Layout** and **Nominee order** to arrange each category independently of reveal order. The announcement fades in while the nominees remain visible. Each portrait moves to the same winner position. **Wait for presenter** holds the reveal during the stage walk. Continue to see the next roster without earlier recipients. You can also set a timer and change reveal speed.
+The videos and anthem from the 2026 event are available [on OneDrive](https://1drv.ms/f/c/50d3c3325ed2b7f3/IgDzt9JeMsPTIIBQWxUAAAAAATVSCPRUczTA4mBaxiXJsQs?e=xnGBNF).
 
-In **Research achievements**, put one item per line. Separate the work and venue with a spaced em dash. **Update from Excel** refreshes just that recipient’s research evidence. A blank list skips those pages.
-
-- **Play all five** starts at Masters. In full screen, click or press Right, Enter or Page Down to continue. Left or Page Up goes back. Space pauses or resumes. Escape returns to setup.
-- **Save full deck** asks for the saved 40-slide PowerPoint. Select the latest event presentation containing the safety briefing on slide 3. Opening slides 1–8 and closing slides 28–40 are retained. The award section replaces slides 9–27. Check slide timings and play the briefing in desktop PowerPoint before the event.
-- **Save all awards** creates a smaller editable file. **Nominees only** produces a five-slide backup. **Save video** records the current category in real time.
-
-## Local files
-
-Keep the large presentation, portraits and private data in the event folder next to the repository.
+## Folders
 
 ```text
-Desktop/
-  DC-PGSC-AWARDS-SLIDE-MAKER/
-    Start.cmd
-  DC-PGSC Awards/
-    DC-PG 2026 - Rehearsal - Full deck.pptx
-    DC-PG Awards 2026 - All awards selector.html
-    DG_PGSC_Awards_Sheet.xlsx
-    DC_logo_transparent.png
-    Nominants/
+assets/   Sample workbook and sample presentation, both fictional
+theme/    Background, ring, logo and slide master, with the script that packs them
+web/      The tool
+.github/  Publishes web/ with GitHub Pages after each push to main
 ```
 
-The launcher reads the known reveal media from the PowerPoint, even if PowerPoint has renumbered the media files. The existing selector supplies the roster snapshot, curated portraits and highlight text, and can provide the reveal media if needed. The full deck is read again when you select it for export. Save edits in PowerPoint before choosing the file.
+The tool is plain JavaScript without packages or a build step. Each file in **web/** has one job:
 
-Without the selector, a nearby saved workbook supplies the roster. Without either source, import Excel or add nominees manually. Without the reveal videos, the app uses the bundled background and ring artwork. The [event videos and UTP anthem on OneDrive](https://1drv.ms/f/c/50d3c3325ed2b7f3/IgDzt9JeMsPTIIBQWxUAAAAAATVSCPRUczTA4mBaxiXJsQs?e=xnGBNF) are available separately.
-
-To refresh the starting roster from the workbook or use another folder, run either command from PowerShell in the repo. A saved browser session still takes priority. Use **Import Excel** for an already-open session.
-
-```powershell
-.\Start.cmd --refresh
-.\Start.cmd --folder "D:\Awards" --template "D:\Awards\Full event.pptx" --workbook "D:\Awards\DG_PGSC_Awards_Sheet.xlsx"
-```
-
-## Development
-
-- **web/** contains the editor, workbook reader, rules, animations and PowerPoint writer. Its HTML file is the page template.
-- **theme/** holds reusable artwork and editable slide layouts.
-- **tools/** compiles the theme and assembles the offline page.
-- **tests/** contains rule, build and optional full event checks.
-- **samples/** contains the example launcher, fictional roster and working presentation template.
-- **local/** is generated and ignored by Git. Run the launcher again after editing source files.
-
-```powershell
-python -B tools/build.py
-python -B -m unittest discover -s tests
-node tests/test_rules.js
-```
-
-The optional integration test uses Playwright for Node and installed Microsoft Edge. With the event files in place, run `node tests/event.mjs` after a default build. It compares all five initial previews with the event selector, imports the current workbook, makes temporary selections and checks the exported deck including a SHA-256 comparison of the embedded briefing. Playwright discards the test download when it closes.
-
+| File | Job |
+| --- | --- |
+| rules.js | Award types, ranking, photo layouts and reveal order. The sample event is defined here |
+| model.js | The event being edited, reading setup files, and the slides of each award |
+| workbook.js, achievements.js | Reading the workbook and drafting achievement lists |
+| look.js, scene.js | Colours and pictures, and one description of each slide for both the preview and PowerPoint |
+| slides.js | Writing PowerPoint files |
+| show.js | Playback, full screen, music and video recording |
+| editor.js, settings.js | The page and the settings window |
+| office.js | Reading and writing the ZIP and XML inside Office files |
+| theme.js | Generated. Run `python theme/build.py` after changing **theme/** or the sample workbook |

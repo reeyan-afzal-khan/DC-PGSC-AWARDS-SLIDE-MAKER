@@ -1,29 +1,151 @@
 'use strict';
-const awards=[
- {id:'masters',label:'Masters',title:'Postgraduate Research Excellence Award (Masters)',lines:'Postgraduate Research\nExcellence Award (Masters)'},
- {id:'phd',label:'PhD',title:'Postgraduate Research Excellence Award (PhD)',lines:'Postgraduate Research\nExcellence Award (PhD)'},
- {id:'impact',label:'High Impact',title:'High Impact Research Paper Award',lines:'High Impact Research\nPaper Award'},
- {id:'innovation',label:'Innovation',title:'Research Innovation and Translation Award',lines:'Research Innovation and\nTranslation Award'},
- {id:'leadership',label:'Leadership',title:'Postgraduate Leadership & Departmental Services Award',lines:'Postgraduate Leadership &\nDepartmental Services Award'}
-];
-function bestPaper(person){
- return person.papers.filter(p=>p.rank==='q1'&&p.journal.trim()&&p.journal!=='Journal to confirm'&&Number.isFinite(Number(p.factor))&&Number(p.factor)>3)
-  .sort((a,b)=>Number(b.factor)-Number(a.factor))[0]||null
+// Awards, ranking, layouts and reveal order. Nothing in this file touches the page.
+const maxNominees=24;
+const selections={
+ single:'One winner',
+ several:'Several recipients, no ranking',
+ places:'Ranked places (1st, 2nd, 3rd…)',
+ papers:'Ranked by journal impact factor'
+};
+const reveals={
+ suspense:'One at a time, with a pause before each winner',
+ group:'Everyone together first, then one by one'
+};
+const awardDefaults={
+ title:'',label:'',           // Slide title and the short name on its tab
+ select:'single',             // One of selections
+ reveal:'suspense',           // One of reveals
+ heading:'Nominees',note:'',  // Lines above the photos
+ caption:'Award recipient',   // Line above the name when there is no ranking
+ places:'',                   // Own names for the places, separated by commas
+ lastFirst:false,             // Build up to 1st place
+ selectedOnly:false,          // Group slide shows the recipients, not every nominee
+ only:[],                     // Programmes that can win. Empty means everyone
+ column:'',                   // Workbook column that nominates people for this award
+ pages:false,pagesTitle:'Achievements',
+ index:'q1',minimum:3,strict:true  // Rule for journal papers
+};
+const newId=()=>crypto.randomUUID().slice(0,8);
+function makeAward(values={}){
+ return {...awardDefaults,...values,id:values.id||newId(),only:[...(values.only||[])]}
 }
-function ranked(entries){
+const tabName=award=>award.label||award.title||'Untitled award';
+const isRanked=award=>award.select==='places'||award.select==='papers';
+
+// The event this tool was first built for. Award ids match its earlier setup files.
+function sampleEvent(){
+ return {
+  event:'PG AWARDS 2026',organisation:'Department of Computing',
+  opening:{small:'Department of Computing',title:'Postgraduate Awards',text:'2026 sample ceremony'},
+  closing:{small:'Postgraduate Awards 2026',title:'Congratulations',text:'To our nominees and award recipients'},
+  awards:[
+   {id:'leadership',label:'Leadership',title:'Postgraduate Leadership and Departmental Services Award',column:'Leadership & Service',
+    select:'several',reveal:'group',selectedOnly:true,caption:'Departmental service',note:'Excluding DC-PGSC members'},
+   {id:'innovation',label:'Innovation',title:'Research Innovation and Translation Award',column:'Innovation & Translation',
+    select:'places',reveal:'group'},
+   {id:'impact',label:'High Impact',title:'High Impact Research Excellence Award',column:'High Impact Paper',select:'papers'},
+   {id:'masters',label:'Masters',title:'Postgraduate Research Excellence Award (Masters)',column:'Research Excellence',
+    only:['MSc'],pages:true,pagesTitle:'Research achievements'},
+   {id:'phd',label:'PhD',title:'Postgraduate Research Excellence Award (PhD)',column:'Research Excellence',
+    only:['PhD'],pages:true,pagesTitle:'Research achievements'}
+  ].map(makeAward)
+ }
+}
+// Choices that make the sample playable at once. High Impact ranks itself.
+const samplePicks={
+ leadership:['MS-Student-1','MS-Student-2','PHD-Student-2'],
+ innovation:['PHD-Student-2','MS-Student-1','PHD-Student-1'],
+ masters:['MS-Student-1'],phd:['PHD-Student-2']
+};
+
+// Names and headings are compared without accents, spaces and punctuation, so "Tomas" finds "Tomás".
+const plainLetters={ø:'o',ł:'l',đ:'d',ð:'d',þ:'th',ß:'ss',æ:'ae',œ:'oe',ı:'i'};
+const unaccented=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\ufe00-\ufe0f]/g,'').replace(/[øłđðþßæœı]/g,letter=>plainLetters[letter]);
+const plainKey=s=>unaccented(s).replace(/[^\p{L}\p{N}\p{M}]/gu,'');
+const sameName=s=>String(s).trim().replace(/\s+/g,' ').toLowerCase();
+function programName(text){
+ const key=plainKey(text);
+ if(['phd','doctorofphilosophy','doctorate','doctoral'].includes(key))return 'PhD';
+ if(['msc','master','masters','masterofscience'].includes(key))return 'MSc';
+ return String(text??'').replace(/\s+/g,' ').trim().slice(0,40)
+}
+const accepts=(award,program)=>!award.only.length||award.only.some(only=>plainKey(programName(only))===plainKey(programName(program)));
+// Awards that share a workbook column, such as one column split by programme, count as one source.
+const sourceKey=award=>plainKey(award.column||award.title||award.label);
+
+// Journal papers
+const paperPriority=paper=>paper.rank==='q1'?2:paper.rank==='wos'?1:0;
+function eligiblePaper(paper,award){
+ const factor=Number(paper.factor);
+ if(!paper.journal?.trim()||/^journal to confirm$/i.test(paper.journal.trim()))return false;
+ if(String(paper.factor??'').trim()===''||!Number.isFinite(factor))return false;
+ if(award.index==='q1'&&paper.rank!=='q1'||award.index==='wos'&&!paperPriority(paper))return false;
+ return award.strict?factor>award.minimum:factor>=award.minimum
+}
+const comparePapers=(a,b)=>Number(b.factor)-Number(a.factor)||paperPriority(b)-paperPriority(a);
+function bestPaper(person,award){
+ return (person.papers||[]).filter(paper=>eligiblePaper(paper,award)).sort(comparePapers)[0]||null
+}
+function ranked(people,award){
  const seen=new Set();
- return entries.filter(p=>p.flags.includes('impact')).map(person=>({person,paper:bestPaper(person)})).filter(r=>r.paper)
- .sort((a,b)=>Number(b.paper.factor)-Number(a.paper.factor)||a.person.name.localeCompare(b.person.name))
- .filter(({person})=>{const k=person.name.trim().replace(/\s+/g,' ').toLowerCase();if(seen.has(k))return false;seen.add(k);return true})
+ return people.map(person=>({person,paper:bestPaper(person,award)})).filter(row=>row.paper)
+  .sort((a,b)=>comparePapers(a.paper,b.paper)||a.person.name.localeCompare(b.person.name))
+  .filter(({person})=>{const key=sameName(person.name);if(seen.has(key))return false;seen.add(key);return true})
 }
-function twoRows(n,style='auto'){
- return n>1&&(style==='two'||(style!=='one'&&n>5))
+function paperRule(award){
+ const index={q1:'Web of Science Q1',wos:'Web of Science'}[award.index];
+ return (index?index+' papers':'Journal papers')+' with an impact factor '+(award.strict?'above ':'of at least ')+award.minimum
 }
-function arrange(people,style={}){
+
+// Scores typed by the operator win over the jury average from the workbook.
+function scoreOf(person,id,state){
+ const value=state.scores?.[id]?.[person.id]??person.entries?.[id]?.score;
+ return value==null||String(value).trim()===''||!Number.isFinite(Number(value))?null:Number(value)
+}
+function pickIds(value){
+ return [...new Set((Array.isArray(value)?value:[value]).filter(id=>typeof id==='string'&&id))]
+}
+// Recipients in ranking order. The audience order is a separate setting.
+function recipients(people,award,state){
+ const members=people.filter(person=>person.flags.includes(award.id));
+ if(award.select==='papers')return ranked(members,award).map(row=>row.person).filter(person=>!person.entries?.[award.id]?.omit);
+ const chosen=pickIds(state.picks?.[award.id]).map(id=>members.find(person=>person.id===id)).filter(Boolean);
+ if(award.select==='single')return chosen.slice(0,1);
+ if(state.byScore?.[award.id]){
+  const value=person=>scoreOf(person,award.id,state)??-Infinity;
+  chosen.sort((a,b)=>value(b)-value(a))
+ }
+ return chosen
+}
+// Equal values share a place. Without values, the list order decides.
+function standing(person,ordered,award,state){
+ const value=p=>award.select==='papers'?Number(bestPaper(p,award)?.factor):state.byScore?.[award.id]?scoreOf(p,award.id,state):null;
+ const own=value(person),values=ordered.map(value);
+ if(own==null)return {rank:1+ordered.findIndex(p=>p.id===person.id),joint:false};
+ return {rank:1+values.filter(v=>v!=null&&v>own).length,joint:values.filter(v=>v===own).length>1}
+}
+function ordinal(rank){
+ const n=rank%100;
+ return rank+(n>=11&&n<=13?'th':['th','st','nd','rd'][rank%10]||'th')
+}
+function placeName(rank,award){
+ const names=String(award.places||'').split(/[,;\n]/).map(name=>name.trim());
+ return names[rank-1]||ordinal(rank)+' place'
+}
+const medals=['','#FFD470','#DBE9F5','#F2AD79'];
+function placement(person,ordered,award,state){
+ const own=person.entries?.[award.id]?.caption;
+ if(!isRanked(award))return {rank:0,caption:own??award.caption,color:'accent',px:25};
+ const {rank,joint}=standing(person,ordered,award,state);
+ const caption=(joint?'Joint ':'')+placeName(rank,award)+(award.select==='papers'&&rank===1?'   /   Highest impact factor':'');
+ return {rank,caption:own??caption,color:medals[rank]||'#FFF8E9',px:rank===1?31:rank===2?28:25}
+}
+// The private selection never changes the order of the nominee photos.
+function arrange(people,display={}){
  const result=[...people];
- if(style.order==='az')result.sort((a,b)=>a.name.localeCompare(b.name));
- if(style.order==='shuffle'){
-  let seed=style.seed>>>0;
+ if(display.order==='az')result.sort((a,b)=>a.name.localeCompare(b.name));
+ if(display.order==='shuffle'){
+  let seed=display.seed>>>0;
   for(let i=result.length-1;i>0;i--){
    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
    const j=Math.floor(seed/4294967296*(i+1));
@@ -32,80 +154,43 @@ function arrange(people,style={}){
  }
  return result
 }
-// Timings in seconds of the existing 10 / 13 second lead-in, before speed scaling.
-function revealCue(lead,dense=false,category=''){
- // The announcement borrows the heading area. Keep the grid intact until the cue ends.
- const raised=dense||!['leadership','masters'].includes(category);
- return {
-  y:dense?103:raised?181:202,
-  px:dense?58:raised?48:54,
-  heading:[lead-4.65,.60],
-  appear:[lead-4,.85],
-  dissolve:[lead-1.62,.80],
-  roster:[lead-.76,.74]
- }
+
+// Photo positions on a 1280 x 720 slide: [centre x, centre y, diameter, label width]
+function rowsFor(count,style='auto'){
+ if(count>12)return 3;
+ return count>1&&(style==='two'||(style!=='one'&&count>5))?2:1
 }
-function loweredRow(category,n,style){
- return (category==='masters'||category==='leadership')&&n<=5&&!twoRows(n,style)
+function layout(count,style='auto'){
+ if(!count)return [];
+ const rows=rowsFor(count,style),size=Math.ceil(count/rows);
+ const [widest,largest,share,centres]={
+  1:[398,248,.758,[390]],
+  2:[315,143,.72,[282,522]],
+  3:[300,92,.66,[247,421,595]]
+ }[rows];
+ return centres.flatMap((y,row)=>{
+  const left=count-row*size,inRow=Math.max(0,Math.min(size,left));
+  const pitch=Math.min(widest,1210/Math.max(1,inRow)),diameter=Math.min(largest,pitch*share);
+  return Array.from({length:inRow},(_,i)=>[640+(i-(inRow-1)/2)*pitch,y,diameter,Math.min(380,pitch-9)])
+ })
 }
-function layout(n,style='auto',category=''){
- if(!n)return [];
- const fixed={
-  3:[256,[[357.33,240,640,1040]]],
-  5:[184,[[368,152,396,640,884,1128]]],
-  7:[152,[[266.67,184,488,792,1096],[520,336,640,944]]],
-  8:[152,[[266.67,184,488,792,1096],[520,184,488,792,1096]]]
- };
- const dense=twoRows(n,style),counts=dense?[Math.ceil(n/2),Math.floor(n/2)]:[n];
- let [d,rows]=(dense===(n>5)&&fixed[n])||[dense?148:Math.min(250,1010/n),counts.map((c,j)=>[!dense?357:j===0?266:520,...Array.from({length:c},(_,i)=>640+(i-(c-1)/2)*Math.min(325,1210/c))])];
- if(loweredRow(category,n,style)){
-  // Give the leadership eligibility line its own space, even as the roster shrinks.
-  const center=category==='leadership'?422:402;
-  d=n===5?184:n===4?232:248;
-  const pitch=[0,0,402,392,300,244][n];
-  rows=[[center,...Array.from({length:n},(_,i)=>640+(i-(n-1)/2)*pitch)]]
- }
- return rows.flatMap(([y,...xs])=>xs.map(x=>[x,y,d,Math.min(380,1210/xs.length-7)]))
-}
-function nameLines(name,split){
- const words=name.trim().split(/\s+/);
- if(!split||words.length<2)return [name];
- const choices=words.slice(1).map((_,i)=>[words.slice(0,i+1).join(' '),words.slice(i+1).join(' ')]);
- const widest=lines=>Math.max(...lines.map(s=>s.length));
- return choices.sort((a,b)=>widest(a)-widest(b))[0]
-}
-function initials(name){const parts=name.trim().split(/\s+/);return (parts.length>3?[parts[0],parts[1],parts.at(-1)]:parts).map(s=>s[0]).join('').toUpperCase()}
-// The private selection never changes the display order of the nomination grid.
-function pickIds(value){
- return [...new Set((Array.isArray(value)?value:[value]).filter(id=>typeof id==='string'&&id))]
-}
-function recipients(list,category,settings){
- if(category==='impact')return ranked(list).filter(r=>!r.person.omit).map(r=>r.person);
- const ordered=pickIds(settings.picks[category]).map(id=>list.find(p=>p.id===id)).filter(Boolean);
- if(category==='phd'||category==='masters')return ordered.slice(0,1);
- if(settings.byScore?.[category]){
-  const value=p=>{
-   const score=settings.scores?.[category]?.[p.id];
-   return score!==undefined&&score!==''&&Number.isFinite(+score)?+score:-Infinity
-  };
-  ordered.sort((a,b)=>value(b)-value(a))
- }
- return ordered
-}
-function roundsFor(people,ordered,seconds=0,rate=1){
+
+// One round per recipient. A group reveal shows the nominees once, then each recipient in turn.
+function roundsFor(people,ordered,award){
  const seen=new Set(),rounds=[];
- let start=0;
  for(const winner of ordered.length?ordered:[null]){
-  if(winner&&seen.has(winner.id))continue;
-  const remaining=people.filter(p=>!seen.has(p.id));
-  if(winner&&!remaining.some(p=>p.id===winner.id))throw Error('Check the award selections before presenting.');
-  const lead=remaining.length>5?13:10;
-  const end=start+(lead+1.55)/rate+(seconds||2.5/rate);
-  rounds.push({people:remaining,winner,start,lead,end,index:rounds.length});
-  start=end;
+  const remaining=people.filter(person=>!seen.has(person.id));
+  if(winner&&!remaining.some(person=>person.id===winner.id))throw Error('Check the selections for '+tabName(award)+' before presenting.');
+  rounds.push({people:remaining,winner,showGroup:!rounds.length||award.reveal!=='group'});
   if(winner)seen.add(winner.id)
  }
  return rounds
 }
-if(typeof module!=='undefined')module.exports={bestPaper,ranked,layout,pickIds,recipients,roundsFor,arrange,twoRows,revealCue};
-
+const revealOrder=(ordered,award)=>award.lastFirst&&isRanked(award)?[...ordered].reverse():ordered;
+function leadSeconds(award,count,setting){
+ if(Number(setting)>0)return Number(setting);
+ return award.reveal==='group'?4:count>12?16:count>5?13:10
+}
+// Seconds from the start of a nominee slide. Each pair is a start and a duration.
+const cueSeconds=4.65;
+const cueTimes=lead=>({heading:[lead-cueSeconds,.60],appear:[lead-4,.85],dissolve:[lead-1.62,.80],roster:[lead-.76,.74]});

@@ -1,578 +1,629 @@
 'use strict';
-let model={event:'PG AWARDS 2026',people:[],picks:{},warnings:[]},info={template:!!$('asset-reveal-winner.mp4')},busy=false;
-let draft=null,backup=null,added=false,focusId='',pendingPaint=0;
+// The page around the preview: nominees, winners, files, exports and the saved session.
+let busy=false,focusId='',draft=null,backup=null,added=false,picture=null,lastBook=null,saveTimer=0;
 const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el};
-const members=j=>model.people.filter(p=>p.flags.includes(awards[j].id));
-const winners=j=>recipients(members(j),awards[j].id,model);
-const displayFor=(j=active)=>model.display?.[awards[j].id]||{};
-const audienceRoster=j=>arrange(members(j),displayFor(j));
-const rate=()=>Number(model.rate)||1;
-const walk=()=>Number(model.walk)||0;
-function cleanSelections(state){
- for(const {id} of awards){
-  const ids=pickIds(state.picks[id]).filter(k=>state.people.some(p=>p.id===k&&p.flags.includes(id)));
-  if(id==='impact'||!ids.length)delete state.picks[id];
-  else state.picks[id]=id==='phd'||id==='masters'?ids[0]:ids
- }
+const activeAward=()=>model.awards[active];
+const plural=(count,word)=>count+' '+word+(count===1?'':'s');
+const listed=names=>names.length>6?names.slice(0,6).join(', ')+' and '+(names.length-6)+' more':names.join(', ');
+
+// Messages, downloads and file pickers
+function message(text,bad=false){
+ const box=$('settings').open?$('settingsNote'):$('notice');
+ box.hidden=!text;box.textContent=text;box.classList.toggle('bad',bad);
+ if(bad&&text)box.scrollIntoView({block:'nearest'})
 }
-function resetPlayback(){
- pause();time=0;held=preview=allPlaying=false;previous=null;sync();draw();updateButton()
-}
-function syncDisplay(){
- const prefs=displayFor();
- $('layoutMode').value=prefs.layout||'auto';$('orderMode').value=prefs.order||'roster';
- $('reshuffle').hidden=prefs.order!=='shuffle';
- $('rate').value=String(rate());$('walk').value=String(walk());
- $('walkHelp').textContent=walk()?
-  'Each reveal holds for '+walk()+' seconds. Layout and nominee order apply to this award. Speed and stage time apply to all five.':
-  'Wait for the stage walk, then click or press → in full screen. Videos hold for 15 seconds. Speed and stage time apply to all five awards.'
-}
-function changeDisplay(e){
- const category=awards[active].id;
- model.display??={};
- const options=model.display[category]??={};
- if(e.target.id==='resetView'){delete model.display[category];model.rate=1;model.walk=0}
- else{
-  options.layout=$('layoutMode').value;options.order=$('orderMode').value;
-  if(options.order==='shuffle'&&(!options.seed||['reshuffle','orderMode'].includes(e.target.id)))options.seed=crypto.getRandomValues(new Uint32Array(1))[0];
-  model.rate=+$('rate').value;model.walk=+$('walk').value
- }
- resetPlayback();syncDisplay();remember()
-}
-for(const id of ['layoutMode','orderMode','rate','walk'])$(id).onchange=changeDisplay;
-$('reshuffle').onclick=$('resetView').onclick=changeDisplay;
-const uniqueName=s=>s.trim().replace(/\s+/g,' ').toLocaleLowerCase();
-function subline(p,j){return j===2?p.program+'   ·   WoS Q1   ·   Impact factor '+bestPaper(p).factor:p.program+'   ·   Department of Computing'}
-function description(p,j){return (p.details[awards[j].id]??(j===2?bestPaper(p)?.journal:p.defaults?.[awards[j].id])??'').trim()}
-const readyAll=()=>awards.every((a,j)=>winners(j).length>0&&members(j).length<=12);
+const error=problem=>message(problem?.message||String(problem),true);
 function saveFile(blob,name){
- const a=make('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000)
+ const link=make('a'),url=URL.createObjectURL(blob);
+ link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),120000)
 }
-function message(msg,err=false){
- $('notice').hidden=!msg;$('notice').textContent=msg;$('notice').classList.toggle('bad',err)
-}
-const savedInputs=JSON.parse($('rosterSnapshot').textContent);
-// A revised example workbook must not reopen the previous sample roster.
-const sessionKey=savedInputs.sample
- ? 'dcpg2026.sample.v2.'+crc32(encoder.encode(JSON.stringify(savedInputs.eventRows)))
- : 'dcpg2026.event.v2';
-if(savedInputs.sample)document.title='Sample | '+document.title;
-function remember(){
- if(draft||!model.people.length)return;
- try{
-  localStorage.setItem(sessionKey,JSON.stringify(model));
-  $('privacy').textContent='Saved in this browser. Save setup for a portable copy.'
- }catch{$('privacy').textContent='Use Save setup to keep your changes.'}
-}
-function localAsset(name){
- const raw=$('asset-'+name)?.textContent;
- if(!raw)throw Error('Missing local media '+name+'. Turn off background videos to use animated rings only.');
- return decode64(raw)
+const fileName=ending=>((model.event.trim()||'Awards')+' - '+ending).replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ');
+function fileAction(button,input,action){
+ if(button)$(button).onclick=()=>{$(input).value='';$(input).click()};
+ $(input).onchange=async()=>{
+  const files=[...$(input).files];
+  if(!files.length)return;
+  try{await action(files)}catch(problem){if($('edit').open)$('formError').textContent=problem.message;else error(problem)}
+ }
 }
 function lock(value){
- document.querySelectorAll('button,input,textarea,select').forEach(e=>{if(value){e.dataset.was=e.disabled?'1':'0';e.disabled=true}else if(e.dataset.was){e.disabled=e.dataset.was==='1';delete e.dataset.was}});
+ busy=value;
+ for(const el of document.querySelectorAll('main button,main input,main textarea,main select,header button')){
+  if(value){el.dataset.was=el.disabled?'1':'';el.disabled=true}
+  else if(el.dataset.was!==undefined){el.disabled=!!el.dataset.was;delete el.dataset.was}
+ }
  if(!value)controls()
 }
+
+// The session is kept in this browser. Photos, music and video can be too large for localStorage.
+const store={
+ open(){
+  return this.ready??=new Promise((done,fail)=>{
+   const request=indexedDB.open('award-slide-maker',1);
+   request.onupgradeneeded=()=>request.result.createObjectStore('session');
+   request.onsuccess=()=>done(request.result);request.onerror=()=>fail(request.error)
+  })
+ },
+ async run(mode,action){
+  const db=await this.open();
+  return new Promise((done,fail)=>{const request=action(db.transaction('session',mode).objectStore('session'));request.onsuccess=()=>done(request.result);request.onerror=()=>fail(request.error)})
+ },
+ get:key=>store.run('readonly',session=>session.get(key)),
+ set:(key,value)=>store.run('readwrite',session=>value==null?session.delete(key):session.put(value,key))
+};
+async function writeSession(){
+ clearTimeout(saveTimer);saveTimer=0;
+ if(draft)return;
+ try{await store.set('model',model);$('privacy').textContent='Saved in this browser. Use Save setup for a copy you can move.'}
+ catch{$('privacy').textContent='This browser cannot keep the session. Use Save setup to keep your changes.'}
+}
+function remember(){
+ model.sample=false;$('sampleNote').hidden=true;
+ clearTimeout(saveTimer);saveTimer=setTimeout(writeSession,300)
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveTimer)writeSession()});
+
+async function useModel(next,{message:text='',keepAward=false}={}){
+ pause();
+ const last=activeAward()?.id;
+ model=next;active=keepAward?Math.max(0,model.awards.findIndex(award=>award.id===last)):0;focusId='';photos.clear();
+ try{await prepareArtwork()}
+ catch{Object.assign(model.look,{background:'',logo:''});await prepareArtwork();text+=' A picture in this setup could not be opened.'}
+ await Promise.all(model.people.map(person=>cachePhoto(person).catch(()=>{person.photo='';return cachePhoto(person)})));
+ refresh(true);render();message(text)
+}
+async function loadSample(){
+ const file=new File([await (await kitFiles).bytes('sample.xlsx')],sampleName),event=sampleEvent();
+ const next=emptyModel({...event,look:{...lookDefaults,logo:'sample'},filename:sampleName,sample:true});
+ const parsed=readWorkbook(await readSheets(file),next.awards),{people,warnings}=peopleFrom(parsed,linkColumns(parsed,next.awards),next.awards);
+ Object.assign(next,{people,warnings});
+ for(const [id,names] of Object.entries(samplePicks))next.picks[id]=names.map(plainKey);
+ cleanChoices(next);lastBook=null;await useModel(next)
+}
+
+// Page text and buttons
 function controls(){
- const has=winners(active).length>0,all=readyAll(),fits=members(active).length<=12;
- $('seeResearch').hidden=active>=2||!has;
- $('seeResearch').disabled=busy||!fits||!achievementPages(winners(active)[0],active).length;
- for(const id of ['play','present','seek','record','last','again','pair'])$(id).disabled=!has||!fits||busy;
- $('full').disabled=!all||busy;$('all').disabled=$('awards').disabled=!all||busy;
- $('nomOnly').disabled=busy||!awards.every((a,j)=>members(j).length>0&&members(j).length<=12);
- $('motionRow').hidden=!info.template;$('audio').hidden=!info.template;
- $('exportHint').textContent=(!all?'Choose the remaining winners. ':'')+'For the full deck, select the original 40-slide PowerPoint template. The awards-only file works on its own.';
+ const award=activeAward(),ready=!!award&&isReady(award),count=model.awards.filter(isReady).length,listable=model.awards.filter(canList).length;
+ const research=!!award?.pages&&ready&&reelSlides().some(slide=>slide.kind==='page');
+ $('seeResearch').hidden=!award?.pages;$('seeResearch').disabled=busy||!research;
+ for(const id of ['play','present','seek','record','last','again','pair'])$(id).disabled=busy||!ready;
+ for(const id of ['all','awards','full','winnersList'])$(id).disabled=busy||!count;
+ $('nomOnly').disabled=busy||!listable;$('next').disabled=busy||model.awards.length<2;
+ $('audio').hidden=!clips.music;$('motionRow').hidden=!clips.music&&!clips.film;
+ $('next').textContent=active===model.awards.length-1&&active>0?'First award →':'Next award →';
+ const waiting=model.awards.filter(award=>!isReady(award)).map(tabName);
+ $('exportHint').textContent=!count?'Choose a winner to create slides.':waiting.length?'Not ready, so left out: '+listed(waiting)+'.':'Every award is ready. Text, photos and animations can be edited in PowerPoint.';
  $('filename').textContent=model.filename||'Manual roster';
- const missing=eventRoster.filter(q=>!model.people.some(p=>fieldKey(p.name)===fieldKey(q.name)));
- const stale=model.people.length>0&&!model.rosterVersion&&missing.length>0&&model.people.every(p=>eventRoster.some(q=>fieldKey(q.name)===fieldKey(p.name)&&q.program===p.program));
- $('rosterUpdate').hidden=!stale;
- if(stale)$('updateInfo').textContent='This setup has '+model.people.length+' of '+eventRoster.length+' nominees. Update the workbook data and keep matching selections, photos and edits.';
- $('matchCount').textContent=model.people.filter(p=>p.photo).length+' of '+model.people.length+' photos';
- $('next').textContent=active===4?'First award →':'Next award →';
- $('summary').textContent=model.people.length+' nominees  ·  '+model.people.reduce((n,p)=>n+p.flags.length,0)+' nominations  ·  '+awards.filter((a,j)=>winners(j).length).length+' of 5 awards ready'
+ $('matchCount').textContent=model.people.filter(person=>person.photo).length+' of '+plural(model.people.length,'photo');
+ $('summary').textContent=plural(model.people.length,'nominee')+'  ·  '+plural(model.people.reduce((sum,person)=>sum+person.flags.length,0),'nomination')+'  ·  '+count+' of '+plural(model.awards.length,'award')+' ready';
+ $('eventName').textContent=model.event||'Untitled event'
 }
 function tabs(){
- $('tabs').replaceChildren();
- awards.forEach((award,j)=>{
-  const b=make('button',j===active?'active':''),t=make('b','',award.label),w=winners(j);
-  t.dataset.step='0'+(j+1);
-  b.id='tab'+j;b.title=award.title;b.setAttribute('aria-pressed',active===j);
-  b.append(t,make('small','',j>=2?w.length+' selected of '+members(j).length:w[0]?.name||members(j).length+' nominees'));
-  b.onclick=()=>goTo(j);$('tabs').append(b)
- });
- const area=$('tabs'),btn=$('tab'+active);
- if(area.scrollWidth>area.clientWidth)area.scrollLeft=btn.offsetLeft-area.offsetLeft-(area.clientWidth-btn.offsetWidth)/2;
- controls()
+ $('tabs').replaceChildren(...model.awards.map((award,i)=>{
+  const button=make('button',i===active?'active':''),name=make('b','',tabName(award)),chosen=winners(award),count=members(award).length;
+  name.dataset.step=String(i+1).padStart(2,'0');button.title=award.title;button.setAttribute('aria-pressed',i===active);
+  button.append(name,make('small','',!count?'No nominees':award.select==='single'?chosen[0]?.name||plural(count,'nominee'):chosen.length+' selected of '+count));
+  button.onclick=()=>goTo(i);return button
+ }));
+ $('tabs').hidden=!model.awards.length;
+ const area=$('tabs'),button=area.children[active];
+ if(button&&area.scrollWidth>area.clientWidth)area.scrollLeft=button.offsetLeft-area.offsetLeft-(area.clientWidth-button.offsetWidth)/2
 }
-function imageOf(p){const img=make('img');img.alt='';img.src=photos.get(p.id)?.src||letterPhoto(p.name);return img}
-function textFor(p){
- const qualified=bestPaper(p);
- if(qualified)return 'Q1   /   IF '+qualified.factor;
- if(!p.papers.length)return 'Add paper details';
- if(p.papers.some(x=>x.rank==='unknown'&&Number(x.factor)>3))return 'Confirm WoS quartile';
- if(p.papers.some(x=>x.rank==='q1'&&!x.factor))return 'Missing impact factor';
+function syncDisplay(){
+ const options=activeAward()?displayFor(activeAward()):{};
+ $('layoutMode').value=options.layout||'auto';$('orderMode').value=options.order||'roster';$('reshuffle').hidden=options.order!=='shuffle';
+ $('rate').value=String(rate());$('walk').value=String(walk());$('lead').value=String(model.lead);
+ $('walkHelp').textContent=(walk()?'Winners stay on screen for '+walk()+' seconds. ':'Winners stay on screen until you continue. In full screen, click or press → after the stage walk. ')+
+  'Layout and order apply to this award. Times and speed apply to every award.'
+}
+function changeDisplay(e){
+ const award=activeAward();if(!award)return;
+ if(e.target.id==='resetView'){delete model.display[award.id];model.rate=1;model.walk=model.lead=0}
+ else{
+  const options=model.display[award.id]??={};
+  options.layout=$('layoutMode').value;options.order=$('orderMode').value;
+  if(options.order==='shuffle'&&(!options.seed||['reshuffle','orderMode'].includes(e.target.id)))options.seed=crypto.getRandomValues(new Uint32Array(1))[0];
+  model.rate=Number($('rate').value);model.walk=Number($('walk').value);model.lead=$('lead').value==='wait'?'wait':Number($('lead').value)
+ }
+ refresh(true);syncDisplay();controls();remember()
+}
+for(const id of ['layoutMode','orderMode','rate','walk','lead'])$(id).onchange=changeDisplay;
+$('reshuffle').onclick=$('resetView').onclick=changeDisplay;
+function render(){
+ tabs();renderList();syncDisplay();controls();
+ $('sampleNote').hidden=!model.sample;
+ const box=$('warnings');box.hidden=!model.warnings.length;
+ box.querySelector('summary').textContent='Review '+plural(model.warnings.length,'note')+' from the workbook';
+ box.querySelector('ul').replaceChildren(...model.warnings.map(note=>make('li','',note)))
+}
+function goTo(i){
+ if(busy||!model.awards.length)return;
+ active=(i+model.awards.length)%model.awards.length;focusId='';message('');refresh(true);render()
+}
+
+// Nominees of the selected award
+function photoTag(person){const image=make('img');image.alt='';image.src=photos.get(person.id)?.src||photoOf(person);return image}
+function paperText(person,award){
+ const best=bestPaper(person,award),papers=person.papers;
+ if(best)return [{q1:'WoS Q1',wos:'WoS indexed'}[best.rank],'IF '+best.factor].filter(Boolean).join('   /   ');
+ if(!papers.length)return 'Add paper details';
+ if(award.index!=='any'&&papers.some(paper=>paper.rank==='unknown'&&eligiblePaper({...paper,rank:'q1'},award)))return 'Confirm the indexing';
+ if(papers.some(paper=>!paper.factor))return 'Missing impact factor';
  return 'No qualifying paper'
 }
+function chosenChanged(){refresh(true);render();remember();message('')}
 function renderList(){
- const people=members(active),w=winners(active),high=active===2,multiple=active>=2;
- $('title').textContent=multiple?'Select recipients':'Choose a winner';
- $('badge').textContent=people.length+' nominated';
- $('rule').textContent=high?'Only Web of Science Q1 papers above 3.0 qualify. Each nominee counts once, using their highest eligible impact factor.':multiple?'Select one or more recipients. Set the reveal order below the preview. The audience sees only the nominees.':'Select one recipient. Use Edit to change their photo or nominations.';
- $('people').replaceChildren();$('ranking').replaceChildren();
- if(!people.length)$('people').append(make('p','empty','Add a nominee or import a workbook to begin.'));
- for(const p of people){
-  const selected=w.includes(p),line=make('div','person'+(selected?' selected':'')),lbl=make('label'),radio=make('input'),who=make('div','who');
-  radio.type=multiple?'checkbox':'radio';radio.name='winner';radio.value=p.id;radio.checked=selected;radio.disabled=high&&!bestPaper(p);
-  radio.onchange=()=>{
-   pause();allPlaying=false;
-   const key=awards[active].id,ids=pickIds(model.picks[key]);
-   if(high)p.omit=!radio.checked;
-   else if(multiple)model.picks[key]=radio.checked?[...ids,p.id]:ids.filter(id=>id!==p.id);
-   else model.picks[key]=p.id;
-   focusId=p.id;resetPlayback();render();remember();message('')
+ const award=activeAward(),area=$('people');area.replaceChildren();$('ranking').replaceChildren();
+ $('last').textContent=award&&award.select==='single'?'Show winner':'Show recipient';$('topScores').hidden=true;
+ if(!award){
+  $('title').textContent='Awards';$('badge').textContent='';$('rule').textContent='Add the awards for this event in Settings, or import a workbook.';
+  $('existing').hidden=$('editWin').hidden=true;$('nextHelp').textContent='';return
+ }
+ const people=members(award),chosen=winners(award),papers=award.select==='papers',single=award.select==='single';
+ $('title').textContent=single?'Choose a winner':'Select recipients';$('badge').textContent=people.length+' nominated';
+ $('rule').textContent={papers:paperRule(award)+' count. Each person is ranked by their best one. Use Papers to check them or to remove a nomination.',
+  places:'Select everyone who receives a place, then set the order below the preview.',several:'Select everyone who receives this award.',single:'Choose one winner.'}[award.select]+(papers?'':' Use Edit to change a profile or remove a nomination.');
+ const others=model.people.filter(person=>!people.includes(person)&&accepts(award,person.program));
+ $('restorePerson').replaceChildren(...others.map(person=>new Option(person.name,person.id)));$('existing').hidden=!others.length;
+ const scores=people.filter(person=>scoreOf(person,award.id,model)!=null);
+ if(!papers&&award.select!=='several'&&scores.length>1){$('topScores').hidden=false;$('topScores').textContent=single?'Choose the highest score':'Select the top three scores'}
+ if(!people.length)area.append(make('p','empty','Add a nominee or import a workbook to begin.'));
+ for(const person of people){
+  const picked=chosen.includes(person),line=make('div','person'+(picked?' selected':'')),label=make('label'),box=make('input'),who=make('div','who'),score=scoreOf(person,award.id,model);
+  box.type=single?'radio':'checkbox';box.name='winner';box.checked=picked;box.disabled=papers&&!bestPaper(person,award);
+  box.onchange=()=>{
+   const ids=pickIds(model.picks[award.id]);
+   if(papers)entryOf(person,award).omit=!box.checked;
+   else model.picks[award.id]=single?[person.id]:box.checked?[...ids,person.id]:ids.filter(id=>id!==person.id);
+   focusId=person.id;chosenChanged()
   };
-  who.append(make('b','',p.name),make('small','',high?textFor(p):p.program));
-  lbl.append(imageOf(p),who,radio);
-  const edit=make('button','link',high?'Papers':'Edit');edit.onclick=()=>editPerson(p);edit.setAttribute('aria-label','Edit '+p.name);
-  line.append(lbl,edit);$('people').append(line)
+  const place=picked&&isRanked(award)?placement(person,chosen,award,model).rank:0;
+  who.append(make('b','',person.name),make('small','',papers?paperText(person,award):[place?placeName(place,award):'',person.program,score!=null?'Score '+score:''].filter(Boolean).join('  /  ')));
+  label.append(photoTag(person),who,box);
+  const edit=make('button','link',papers?'Papers':'Edit');edit.setAttribute('aria-label','Edit '+person.name);edit.onclick=()=>editPerson(person);
+  line.append(label,edit);area.append(line)
  }
- if(multiple)renderRanking(w,high);
- $('nextHelp').textContent=people.length>12?'The presentation fits up to 12 nominees per award. Adjust the nominations before exporting.':'';
- setHighlight()
+ if(!single)renderRanking(award,chosen);
+ const shown=audience(award).length;
+ $('nextHelp').textContent=shown>maxNominees?'A slide fits '+maxNominees+' nominees and this award has '+shown+'. Remove some nominations before presenting.':'';
+ showDetails()
 }
-function renderRanking(w,high){
- const key=awards[active].id,scored=!!model.byScore?.[key],area=$('ranking');
- const heading=make('div','rankHead');heading.append(make('h2','','Reveal order'));
- if(!high){
-  const lbl=make('label','','Order by'),mode=make('select');mode.id='rankMode';
-  mode.add(new Option('Manual ranking','manual'));mode.add(new Option('Highest score first','score'));
-  mode.value=scored?'score':'manual';
-  mode.onchange=()=>{model.byScore??={};model.byScore[key]=mode.value==='score';resetPlayback();renderList();remember()};
-  lbl.append(mode);heading.append(lbl)
+$('topScores').onclick=()=>{
+ const award=activeAward(),value=person=>scoreOf(person,award.id,model),sorted=members(award).filter(person=>value(person)!=null).sort((a,b)=>value(b)-value(a));
+ const count=award.select==='single'?1:3,tie=sorted[count]&&value(sorted[count])===value(sorted[count-1]);
+ model.picks[award.id]=sorted.slice(0,count).map(person=>person.id);
+ if(award.select!=='single')model.byScore[award.id]=true;
+ focusId='';chosenChanged();
+ if(tie)message(sorted[count-1].name+' and '+sorted[count].name+' have the same score. Check the selection.',true)
+};
+function renderRanking(award,chosen){
+ const papers=award.select==='papers',places=award.select==='places',scored=!papers&&!!model.byScore[award.id],area=$('ranking'),heading=make('div','rankHead');
+ heading.append(make('h2','',papers?'Standings':places?'Places':'Presentation order'));
+ if(!papers){
+  const label=make('label','','Order by'),mode=make('select');
+  mode.add(new Option('Manual order','manual'));mode.add(new Option('Highest score first','score'));mode.value=scored?'score':'manual';
+  mode.onchange=()=>{model.byScore[award.id]=mode.value==='score';chosenChanged()};label.append(mode);heading.append(label)
  }
- area.append(heading,make('p','',high?'Highest qualifying impact factor first. Check journal rankings in Papers.':scored?'Scores stay private. Ties follow selection order. Unscored recipients appear last.':'Place the highest-ranked recipient first. Use the arrows to move names. The nominee grid stays in its own order.'));
- if(!w.length)area.append(make('p','empty','Select recipients to build the reveal sequence.'));
- w.forEach((p,i)=>{
-  const row=make('div','rank'),who=make('div','who'),check=make('button','link','Winner'),grid=make('button','link','Roster');
-  who.append(make('b','',p.name),make('small','',high?bestPaper(p).journal:p.program));
-  row.append(make('span','',String(i+1).padStart(2,'0')),imageOf(p),who);
-  if(high)row.append(make('b','','IF '+bestPaper(p).factor));
+ const first=award.lastFirst&&isRanked(award)?' 1st place is announced last.':'';
+ area.append(heading,make('p','',(papers?'Highest factor first. Equal factors share a place.':scored?'Equal scores share a place. Recipients without a score come last. Scores never appear on the slides.':places?'Choose a place or use the arrows. The group slide keeps its own order.':'Use the arrows to set the order.')+first));
+ if(!chosen.length)area.append(make('p','empty',papers?'No nominee has a qualifying paper yet.':'Select recipients to build the order.'));
+ chosen.forEach((person,i)=>{
+  const row=make('div','rank'),who=make('div','who'),place=placement(person,chosen,award,model);row.dataset.person=person.id;
+  who.append(make('b','',person.name),make('small','',papers?bestPaper(person,award).journal:person.program));
+  if(place.rank)row.dataset.place=place.rank;
+  const moveTo=to=>{
+   if(to<0||to>=chosen.length||to===i)return;
+   const ids=chosen.map(item=>item.id);ids.splice(to,0,ids.splice(i,1)[0]);
+   model.picks[award.id]=ids;focusId=person.id;chosenChanged();
+   [...area.querySelectorAll('.rank')].find(item=>item.dataset.person===person.id)?.querySelector('select,button:enabled')?.focus({preventScroll:true})
+  };
+  if(places&&!scored){
+   const select=make('select','manualPlace');select.setAttribute('aria-label','Place for '+person.name);
+   chosen.forEach((_,n)=>select.add(new Option(placeName(n+1,award),n)));select.value=String(i);select.onchange=()=>moveTo(Number(select.value));row.append(select)
+  }else row.append(make('span',place.rank?'standing':'',place.rank?placement(person,chosen,award,model).caption.split('   /')[0]:String(i+1).padStart(2,'0')));
+  row.append(photoTag(person),who);
+  if(papers)row.append(make('b','factor','IF '+bestPaper(person,award).factor));
   else if(scored){
-   const box=make('label','scoreBox'),score=make('input','score');
-   score.type='number';score.step='any';score.placeholder='Score';score.value=model.scores?.[key]?.[p.id]??'';
-   score.setAttribute('aria-label','Score for '+p.name);
-   score.oninput=()=>{
-    model.scores??={};model.scores[key]??={};model.scores[key][p.id]=score.value;
-    resetPlayback();remember();
-    // Keep the focused input in place while typing. The queue is sorted immediately.
-    const sorted=winners(active);
-    area.querySelectorAll('.rank').forEach(el=>el.firstChild.textContent=String(sorted.findIndex(w=>w.id===el.dataset.person)+1).padStart(2,'0'))
-   };
-   score.onblur=()=>{
-    const slots=[...area.querySelectorAll('.rank')];
-    const sorted=winners(active);
-    slots.forEach(el=>el.style.order=String(sorted.findIndex(w=>w.id===el.dataset.person)+1))
-   };
-   score.onkeydown=e=>{if(e.key==='Enter')score.blur()};
-   box.append(make('span','','Score'),score);row.append(box)
+   const box=make('label','scoreBox'),input=make('input','score');input.type='number';input.step='any';input.value=scoreOf(person,award.id,model)??'';input.setAttribute('aria-label','Score for '+person.name);
+   input.onchange=()=>{(model.scores[award.id]??={})[person.id]=input.value;chosenChanged()};
+   input.onkeydown=e=>{if(e.key==='Enter')input.blur()};
+   box.append(make('span','','Score'),input);row.append(box)
   }else{
    const buttons=make('div','orderButtons');
-   for(const dir of [-1,1]){
-    const move=make('button','',dir<0?'↑':'↓');move.disabled=!w[i+dir];
-    move.title='Move '+p.name+(dir<0?' up':' down');move.setAttribute('aria-label',move.title);
-    move.onclick=()=>{
-     const ids=w.map(x=>x.id);[ids[i],ids[i+dir]]=[ids[i+dir],ids[i]];
-     model.picks[key]=ids;resetPlayback();renderList();remember()
-    };
-    buttons.append(move)
+   for(const step of [-1,1]){
+    const move=make('button','',step<0?'↑':'↓');move.disabled=!chosen[i+step];move.title='Move '+person.name+(step<0?' up':' down');
+    move.setAttribute('aria-label',move.title);move.onclick=()=>moveTo(i+step);buttons.append(move)
    }
    row.append(buttons)
   }
-  row.dataset.person=p.id;
-  grid.setAttribute('aria-label','Preview roster before '+p.name);
-  grid.onclick=()=>{
-   pause();focusId=p.id;setHighlight();
-   const r=sequence().find(round=>round.winner.id===p.id);
-   jump(r.start+1.35/rate());stage.scrollIntoView({block:'center'})
-  };
-  check.setAttribute('aria-label','Preview '+p.name);check.onclick=()=>{viewWinner(winners(active).indexOf(p));stage.scrollIntoView({block:'center'})};
-  const previewButtons=make('div','previewButtons');previewButtons.append(grid,check);row.append(previewButtons);area.append(row)
+  const views=make('div','previewButtons'),winner=make('button','link','Preview'),roster=make('button','link','Roster');
+  winner.setAttribute('aria-label','Preview '+person.name);winner.onclick=()=>viewWinner(person);
+  roster.setAttribute('aria-label','Show the nominees before '+person.name);roster.onclick=()=>{focusId=person.id;showDetails();showSlide(slideOf('winner',person)-1);toStage()};
+  if(award.reveal!=='group')views.append(roster);
+  views.append(winner);row.append(views);area.append(row)
  })
 }
-function setHighlight(){
- const p=winners(active).find(p=>p.id===focusId)||winners(active)[0];
- $('editWin').hidden=!p;if(!p)return;
- focusId=p.id;$('hlLabel').textContent=active>=2?'Highlight for '+p.name:'Winner highlight';
- $('highlight').value=description(p,active);$('counter').textContent=$('highlight').value.length+' / 140';
- const paper=active===2?bestPaper(p):null;
- const evidence=paper?[paper.source,paper.journal,paper.doi,paper.evidence].filter(Boolean).join('\n'):p.source?.[awards[active].id];
- $('source').hidden=!evidence;$('proof').textContent=evidence||'';$('source').open=false;
- $('research').hidden=active>=2;
- if(active<2){$('achievements').value=listOf(p);refreshList(p)}
+const toStage=()=>stage.scrollIntoView({block:'center'});
+function viewWinner(person){focusId=person.id;showDetails();showSlide(slideOf('winner',person));toStage()}
+
+// Wording and achievements of one recipient
+const focused=()=>{const award=activeAward();if(!award)return null;const chosen=winners(award);return chosen.find(person=>person.id===focusId)||revealOrder(chosen,award)[0]||null};
+function showDetails(){
+ const award=activeAward(),person=focused();
+ $('editWin').hidden=!person;if(!person)return;
+ focusId=person.id;
+ const entry=person.entries[award.id]||{},chosen=winners(award);
+ $('hlLabel').textContent='Highlight for '+person.name;
+ if(document.activeElement!==$('highlight'))$('highlight').value=detailOf(person,award);
+ $('counter').textContent=$('highlight').value.length+' / 240';
+ if(document.activeElement!==$('captionText'))$('captionText').value=entry.caption??'';
+ $('captionText').placeholder=placement({...person,entries:{}},chosen,award,model).caption||'None';
+ const paper=award.select==='papers'?bestPaper(person,award):null,evidence=paper?[paper.source,paper.journal,paper.doi,paper.evidence].filter(Boolean).join('\n'):entry.source;
+ $('source').hidden=!evidence;$('proof').textContent=evidence||'';
+ $('research').hidden=!award.pages;
+ if(award.pages)showList()
 }
-const workCount=text=>(text||'').split('\n').filter(line=>line.trim()).length;
-function matchingSubmission(roster,p){
- return roster.find(q=>q.program===p.program&&q.id===p.id&&fieldKey(q.name)===fieldKey(p.name))
-}
-function earlierResearch(p){
- return [matchingSubmission(eventRoster,p),matchingSubmission(originalRoster,p)].map(q=>q?.research)
-  .sort((a,b)=>workCount(b?.list)-workCount(a?.list))[0]
-}
-function refreshList(p){
- const count=workCount(listOf(p)),total=achievementPages(p,active).length;
- $('pageCount').textContent=count+' item'+(count===1?'':'s')+'  ·  '+total+' slide'+(total===1?'':'s');
- $('viewList').disabled=!total;
- $('seeResearch').disabled=!total||busy||members(active).length>12;
- const earlier=earlierResearch(p),longer=workCount(earlier?.list)>workCount(p.research?.list);
- $('earlierList').hidden=!longer;
- const notes=p.achievements==null?[...(p.research?.notes||[])]:[];
- if(longer&&p.achievements==null)notes.push('The earlier roster has '+workCount(earlier.list)+' entries. Check which list to present.');
- if(!count)notes.push('No achievements slide yet. Add the items you want the audience to see.');
+function showList(){
+ const award=activeAward(),person=focused(),entry=person.entries[award.id]||{},field=$('achievements');
+ if(document.activeElement!==field)field.value=listOf(person,award);
+ const count=countLines(listOf(person,award)),pages=achievementPages(person,award).length,notes=entry.list==null?[...entry.found?.notes||[]]:[];
+ if(!count)notes.push('No achievement slide yet. Add the items the audience should see.');
+ $('pageCount').textContent=plural(count,'item')+'  ·  '+plural(pages,'slide');
  $('researchNote').textContent=notes.join(' ');$('researchNote').hidden=!notes.length;
- pageIndicator(null,total)
+ $('viewList').disabled=!pages;pageButtons()
 }
-function pageIndicator(page,total){
- const current=page?.number||0;
- for(const id of ['prevPage','currentPage','nextPage'])$(id).hidden=total<2;
- $('currentPage').textContent=current?current+' / '+total:total+' pages';
- if(!busy){$('prevPage').disabled=current<2;$('nextPage').disabled=current>=total}
+const ownPages=()=>{const person=focused();return person?reelSlides().filter(slide=>slide.kind==='page'&&slide.winner.id===person.id):[]};
+function pageButtons(){
+ const pages=ownPages(),at=pages.indexOf(current());
+ for(const id of ['prevPage','currentPage','nextPage'])$(id).hidden=pages.length<2;
+ $('currentPage').textContent=at<0?pages.length+' pages':at+1+' / '+pages.length;
+ if(!busy){$('prevPage').disabled=at<1;$('nextPage').disabled=at===pages.length-1}
 }
-function viewPage(index=1,scroll=true){
- if(active>=2||busy)return;
- const queue=sequence(),r=queue[Math.min(queue.length-1,Math.max(1,index))];
- pause();
- if(!r?.achievement){if(winners(active).length)jump(winnerTime(0),true);return}
- jump(r.start+1.38/rate(),true);
- if(scroll)stage.scrollIntoView({block:'center'})
+function viewPage(i=0,scroll=true){
+ const page=ownPages()[i];
+ if(page)showSlide(page.index);else if(focused())showSlide(slideOf('winner',focused()));
+ pageButtons();if(scroll)toStage()
 }
 function changeList(value){
- const p=winners(active)[0];if(active>=2||!p)return;
- if(value===undefined)delete p.achievements;else p.achievements=value;
- const field=$('achievements');
- if(field.value!==listOf(p))field.value=listOf(p);
- refreshList(p);remember();
- const line=workCount(field.value.slice(0,field.selectionStart)),pages=achievementPages(p,active);
- const page=pages.find(pg=>pg.items.includes(line));
- viewPage(page?.number||1,false)
+ const award=activeAward(),person=focused();if(!person)return;
+ const entry=entryOf(person,award);
+ if(value===undefined)delete entry.list;else entry.list=value;
+ refresh();showList();remember();controls();
+ const line=countLines($('achievements').value.slice(0,$('achievements').selectionStart));
+ viewPage(Math.max(0,achievementPages(person,award).findIndex(page=>page.items.includes(line))),false)
 }
 $('achievements').oninput=e=>changeList(e.target.value);
-$('resetList').onclick=()=>{changeList();viewPage()};
-$('earlierList').onclick=()=>{changeList(earlierResearch(winners(active)[0]).list);viewPage()};
+$('resetList').onclick=()=>{$('achievements').blur();changeList();viewPage()};
 $('viewList').onclick=$('seeResearch').onclick=()=>viewPage();
-$('prevPage').onclick=()=>viewPage(currentRound().index-1);
-$('nextPage').onclick=()=>viewPage(currentRound().index+1);
-function viewWinner(i=0){
- if(!winners(active)[i])return;
- pause();focusId=winners(active)[i].id;setHighlight();jump(winnerTime(i),true)
+$('prevPage').onclick=()=>viewPage(ownPages().indexOf(current())-1);
+$('nextPage').onclick=()=>viewPage(ownPages().indexOf(current())+1);
+function changeWords(key,value){
+ const award=activeAward(),person=focused();if(!person)return;
+ const entry=entryOf(person,award);
+ if(value===undefined)delete entry[key];else entry[key]=value;
+ refresh();showDetails();remember();showSlide(slideOf('winner',person))
 }
-function render(){
- tabs();renderList();syncDisplay();
- $('event').value=model.event;
- const warnings=$('warnings');warnings.hidden=!model.warnings.length;
- warnings.querySelector('summary').textContent='Review '+model.warnings.length+' workbook notes';
- warnings.querySelector('ul').replaceChildren(...model.warnings.map(s=>make('li','',s)));
- draw()
-}
-function goTo(j,keep=false){
- if(busy)return;
- pause();if(!keep)allPlaying=false;active=j;time=0;held=preview=false;previous=null;focusId='';message('');sync();render();updateButton()
-}
-function editableName(input){return input.trim().replace(/\s+/g,' ')}
-function digestName(value){return value.toLowerCase().replace(/[^a-z0-9]/g,'')}
-async function fileAsImage(file){
- const url=URL.createObjectURL(file);
- try{return await crop(url)}finally{URL.revokeObjectURL(url)}
-}
-async function matchFiles(people,files){
- const assignments=new Map();
+$('highlight').oninput=e=>changeWords('detail',e.target.value);
+$('captionText').oninput=e=>changeWords('caption',e.target.value||undefined);
+$('resetText').onclick=()=>{const entry=focused()&&entryOf(focused(),activeAward());if(entry)delete entry.caption;changeWords('detail')};
+
+// Photos matched by file name
+async function matchPhotos(files){
+ const given=new Map(),key=text=>plainKey(text);
  for(const file of files){
-  const name=digestName(file.name.replace(/\.[^.]*$/,''));
-  if(name.length<4)continue;
-  let matches=people.filter(p=>digestName(p.name)===name);
-  if(!matches.length)matches=people.filter(p=>digestName(p.name).includes(name));
-  if(!matches.length&&name.length>=7)matches=people.filter(p=>digestName(p.name).startsWith(name.slice(0,7)));
-  if(matches.length===1){
-   const id=matches[0].id;
-   assignments.set(id,assignments.has(id)?null:file)
-  }
+  const name=key(file.name.replace(/\.[^.]*$/,''));
+  if(name.length<3)continue;
+  let found=model.people.filter(person=>key(person.name)===name);
+  if(!found.length)found=model.people.filter(person=>name.length>3&&(key(person.name).includes(name)||name.includes(key(person.name))));
+  if(!found.length&&name.length>=7)found=model.people.filter(person=>key(person.name).startsWith(name.slice(0,7)));
+  if(found.length===1)given.set(found[0],given.has(found[0])?null:file)
  }
- let count=0;
- for(const p of people){
-  const file=assignments.get(p.id);if(!file)continue;
-  try{p.photo=await (file.data?crop(file.data):fileAsImage(file));count++}catch{}
+ let count=0;const failed=[];
+ for(const [person,file] of given){
+  if(!file)continue;
+  try{person.photo=cropPhoto(await readPicture(file));await cachePhoto(person);count++}catch{failed.push(file.name)}
  }
- return count
+ refresh();render();if(count)remember();
+ const left=model.people.filter(person=>!person.photo).map(person=>person.name);
+ message(plural(count,'photo')+' matched by file name.'+(left.length?' Still using initials for '+listed(left)+'. Use Edit to add these.':'')+(failed.length?' Could not read '+listed(failed)+'.':''),!count)
 }
-async function restore(modelNew){
- const seen=new Set(),ids=new Set();
- if(!Array.isArray(modelNew.people)||!modelNew.picks||!Array.isArray(modelNew.warnings)||typeof modelNew.event!=='string')throw Error('Use a setup file saved by this app.');
- for(const p of modelNew.people){
-  if(!p.name||!p.id||typeof p.name!=='string'||seen.has(uniqueName(p.name))||ids.has(p.id)||!['PhD','MSc'].includes(p.program)||!Array.isArray(p.flags)||!Array.isArray(p.papers)||!p.details)throw Error('Setup contains an invalid or duplicate nominee.');
-  if(p.photo&&!/^data:image\/(?:png|jpeg);base64,/.test(p.photo))throw Error('This setup includes an unsupported photo.');
-  if(p.achievements!=null&&typeof p.achievements!=='string'||p.research&&(typeof p.research.list!=='string'||!Array.isArray(p.research.notes)))throw Error('Check the saved achievements for '+p.name+'.');
-  if(!p.research){
-   const key=p.program==='MSc'?'masters':'phd',source=p.source?.[key];
-   const original=matchingSubmission(originalRoster,p),latest=matchingSubmission(eventRoster,p);
-   const match=[latest,original].find(q=>q?.research&&cleanText(q.source[key])===cleanText(source));
-   if(match){
-    // Use a newer submission only if every item from the old list is present.
-    const newer=latest?.research?.list.split('\n')||[];
-    const upgrade=match!==latest&&match.research.list.split('\n').every(line=>newer.includes(line));
-    p.research=structuredClone(upgrade?latest.research:match.research);
-    if(upgrade)p.source[key]=latest.source[key]
-   }else if(source)p.research=researchList(source)
-  }
-  seen.add(uniqueName(p.name));ids.add(p.id)
- }
- cleanSelections(modelNew);
- if(![0.75,1,1.25,1.5,2].includes(modelNew.rate))modelNew.rate=1;
- if(![0,10,15,20,30,45,60,90,120].includes(modelNew.walk))modelNew.walk=0;
- const imgs=new Map();
- for(const p of modelNew.people)imgs.set(p.id,await loadImage(p.photo||letterPhoto(p.name)));
- pause();model=modelNew;photos.clear();for(const [id,img] of imgs)photos.set(id,img);goTo(0)
-}
-const originalRoster=savedInputs.rows?rosterFrom(savedInputs.rows).people:[];
-const eventRoster=savedInputs.eventRows?rosterFrom(savedInputs.eventRows).people:originalRoster;
-async function importBook(file,initial=false,merge=false){
- const old=model;
- const {people,warnings}=rosterFrom(file?await workbookRows(file):savedInputs.eventRows||savedInputs.rows);
- const lookup=new Map(old.people.map(p=>[fieldKey(p.name),p]));
- const hints=savedInputs.words||{};
- for(const person of people){
-  const key=fieldKey(person.name),previous=lookup.get(key);
-  person.defaults={...person.details};person.details={};
-  for(const flag of person.flags){
-   const hint=hints[key]?.[flag];
-   if(hint&&person.source[flag]&&hint.signature===crc32(encoder.encode(cleanText(person.source[flag]))))person.defaults[flag]=hint.text;
-  }
-  if(previous?.photo)person.photo=previous.photo;
-  else if(savedInputs.pictures[key])person.photo=savedInputs.pictures[key];
-  else if(savedInputs.portraits?.[key])person.photo=await crop(savedInputs.portraits[key]);
-  if(merge&&previous){
-   if(previous.program!==person.program)throw Error('Check the programme for '+person.name+' before updating.');
-   person.id=previous.id;person.details={...previous.details};
-   if(previous.achievements!=null)person.achievements=previous.achievements;
-   if(previous.omit)person.omit=true;
-   if(previous.papersEdited){person.papers=structuredClone(previous.papers);person.papersEdited=true}
-   else{
-    for(const paper of previous.papers)if(paper.source==='Manual entry'||!paper.source)person.papers.push(structuredClone(paper))
-   }
-  }
- }
- if(savedInputs.extraPhotos)await matchFiles(people.filter(p=>!p.photo),savedInputs.extraPhotos);
- const missing=people.filter(p=>!p.photo);
- if(missing.length)warnings.push('Using initials for '+missing.map(p=>p.name).join(', ')+'. Use Edit or Match photos to add portraits.');
- const filename=file?.name||'DG_PGSC_Awards_Sheet.xlsx';
- const configured=Object.keys(old.picks).length||old.people.some(p=>p.omit||p.achievements!=null||Object.keys(p.details).length);
- if(!initial&&!merge&&configured&&!confirm('Import this workbook and reset award selections? Save your setup first to keep a copy.')){message('Import cancelled. Your current setup is unchanged.');return}
- const state={people,warnings,picks:{},event:old.event,filename,display:old.display,rate:rate(),walk:walk(),rosterVersion:1};
- if(merge){
-  state.picks=structuredClone(old.picks);state.byScore=old.byScore;state.scores=old.scores;
-  for(const {id} of awards)for(const key of pickIds(old.picks[id])){
-   if(!people.some(p=>p.id===key&&p.flags.includes(id)))throw Error('A chosen recipient is missing from the new nominations. Review '+id+' before using the updated roster.')
-  }
- }
- await restore(state);
- if(!initial){
-  remember();message(merge?'Updated all '+people.length+' nominees. Saved choices were kept. Review the recalculated High Impact order in Papers.':'Imported '+people.length+' nominees from '+filename+'. '+awards.map((a,j)=>a.label+' '+members(j).length).join('  ·  '));
- }
-}
-function error(e){message(e.message||String(e),true);$('notice').scrollIntoView({block:'nearest'})}
-function fileAction(button,input,action){
- $(button).onclick=()=>{$(input).value='';$(input).click()};
- $(input).onchange=async e=>{const files=[...e.target.files];if(!files.length)return;try{await action(files)}catch(e){if($('edit').open)$('formError').textContent=e.message;else error(e)}}
-}
-function newPerson(){
- return {id:crypto.randomUUID(),name:'',program:awards[active].id==='masters'?'MSc':'PhD',flags:[awards[active].id],papers:[],details:{},source:{}}
-}
+
+// Adding and editing a nominee. The preview follows every change until it is saved or cancelled.
+const flagGroups=()=>awardSources(model.awards).map(source=>({source,label:source.awards.length>1?source.title:tabName(source.awards[0])}));
 function editPerson(person){
- resetPlayback();added=!person;backup=person;
- draft=person?structuredClone(person):newPerson();
+ if(busy||!model.awards.length)return;
+ refresh(true);added=!person;backup=person;picture=null;
+ draft=person?structuredClone(person):{id:newId(),name:'',program:activeAward().only[0]||'',organisation:'',photo:'',flags:[activeAward().id],removed:[],papers:[],papersEdited:false,entries:{},manual:true};
  if(added)model.people.push(draft);else model.people[model.people.indexOf(person)]=draft;
- $('name').value=draft.name;$('degree').value=draft.program;$('modalTitle').textContent=added?'Add nominee':draft.name;
- $('flags').querySelectorAll('input').forEach(el=>el.checked=el.value==='research'?draft.flags.some(x=>['phd','masters'].includes(x)):draft.flags.includes(el.value));
- $('avatar').src=draft.photo||letterPhoto(draft.name||'?');$('remove').hidden=added;$('formError').textContent='';
- if(innerWidth>940)stage.scrollIntoView({block:'center'});
+ $('name').value=draft.name;$('degree').value=draft.program;$('place').value=draft.organisation;$('modalTitle').textContent=added?'Add nominee':draft.name;
+ $('place').placeholder=model.organisation;
+ $('programmes').replaceChildren(...[...new Set([...model.awards.flatMap(award=>award.only),...model.people.map(other=>other.program),...programmes])].filter(Boolean).map(text=>new Option(text)));
+ $('flags').replaceChildren($('flags').firstElementChild,...flagGroups().map(({source,label})=>{
+  const row=make('label'),box=make('input');box.type='checkbox';box.value=source.key;box.checked=source.awards.some(award=>draft.flags.includes(award.id));row.append(box,label);return row
+ }));
+ $('avatar').src=photoOf({...draft,name:draft.name||'?'});$('cropRow').hidden=true;$('formError').textContent='';
+ $('remove').hidden=added;$('remove').textContent=draft.flags.length>1?'Remove from '+tabName(activeAward())+' only':'Delete nominee';
+ if(innerWidth>940)toStage();
  drawPapers();$('edit').showModal();$('edit').scrollTop=0;live()
 }
 function live(){
  if(!draft)return;
- draft.name=editableName($('name').value)||'New nominee';draft.program=$('degree').value;
- draft.flags=[...$('flags').querySelectorAll('input:checked')].map(i=>i.value==='research'?(draft.program==='PhD'?'phd':'masters'):i.value);
- $('paperPane').hidden=!draft.flags.includes('impact');
+ draft.name=$('name').value.trim().replace(/\s+/g,' ')||'New nominee';draft.program=programName($('degree').value);draft.organisation=$('place').value.trim();
+ const chosen=[...$('flags').querySelectorAll('input:checked')].map(box=>box.value);
+ draft.flags=awardSources(model.awards).filter(source=>chosen.includes(source.key)).flatMap(source=>source.awards.filter(award=>accepts(award,draft.program))).map(award=>award.id);
+ $('paperPane').hidden=!model.awards.some(award=>award.select==='papers'&&draft.flags.includes(award.id));
  if(!draft.photo)$('avatar').src=letterPhoto(draft.name);
- const image=new Image();image.src=$('avatar').src;const token=++pendingPaint;
- image.decode().then(()=>{if(draft&&token===pendingPaint){photos.set(draft.id,image);draw()}}).catch(()=>{});
- draw()
+ const person=draft;cachePhoto(person).then(()=>{if(draft===person)draw()}).catch(()=>{});
+ refresh()
 }
+const paperAward=()=>model.awards.find(award=>award.select==='papers');
 function showQualification(){
- const paper=bestPaper(draft),out=$('qualification');
- out.classList.toggle('eligible',!!paper);
- out.textContent=paper?'Highest qualifying paper · IF '+paper.factor+' · '+paper.journal:textFor(draft);
- draw()
+ const award=paperAward();if(!award)return;
+ const best=bestPaper(draft,award);
+ $('paperRule').textContent=paperRule(award)+' count. Enter each paper separately.';
+ $('qualification').classList.toggle('eligible',!!best);
+ $('qualification').textContent=best?'Best qualifying paper · IF '+best.factor+' · '+best.journal:paperText(draft,award);
+ refresh()
 }
 function drawPapers(){
- $('papers').replaceChildren();
- draft.papers.forEach((p,i)=>{
-  const row=make('section','paper'),head=make('small','',p.source||'Manual entry'),jr=make('label','','Journal'),jn=make('input');
-  jn.maxLength=144;jn.value=p.journal;jr.append(jn);
-  const grid=make('div'),factor=make('input'),rank=make('select');
-  factor.type='number';factor.min='0';factor.max='999';factor.step='any';factor.value=p.factor;
-  for(const [k,n] of [['unknown','Needs confirmation'],['q1','Q1 (Web of Science)'],['other','Other / Scopus only']])rank.add(new Option(n,k));
-  rank.value=p.rank;
-  const left=make('label','','Impact factor'),right=make('label','','Web of Science quartile');
-  left.append(factor);right.append(rank);grid.append(left,right);row.append(head,jr,grid);
-  jn.oninput=()=>{p.journal=jn.value.trim();showQualification()};factor.oninput=()=>{p.factor=factor.value;showQualification()};rank.onchange=()=>{p.rank=rank.value;showQualification()};
-  if(p.doi||p.evidence){const details=make('details');details.append(make('summary','','View source text'),make('pre','',[p.doi,p.evidence].filter(Boolean).join('\n')));row.append(details)}
-  const remove=make('button','link','Remove paper');remove.type='button';remove.onclick=()=>{draft.papers.splice(i,1);drawPapers();draw()};row.append(remove);
-  $('papers').append(row)
- });
- if(!draft.papers.length)$('papers').append(make('p','empty','No papers found. Add the journal, impact factor and ranking.'))
+ $('papers').replaceChildren(...draft.papers.map((paper,i)=>{
+  const row=make('section','paper'),journal=make('label','','Journal'),name=make('input'),grid=make('div'),left=make('label','','Impact factor'),right=make('label','','Indexing and quartile'),factor=make('input'),rank=make('select');
+  name.maxLength=144;name.value=paper.journal;journal.append(name);
+  factor.type='number';factor.min='0';factor.max='999';factor.step='any';factor.value=paper.factor;
+  for(const [value,text] of [['unknown','Confirm indexing'],['q1','Web of Science Q1'],['wos','Web of Science, other or unknown quartile'],['other','Not Web of Science']])rank.add(new Option(text,value));
+  rank.value=paper.rank;left.append(factor);right.append(rank);grid.append(left,right);
+  row.append(make('small','',paper.source||'Added by hand'),journal,grid);
+  name.oninput=()=>{paper.journal=name.value.trim();showQualification()};
+  factor.oninput=()=>{paper.factor=factor.value;showQualification()};
+  rank.onchange=()=>{paper.rank=rank.value;showQualification()};
+  if(paper.doi||paper.evidence){const more=make('details');more.append(make('summary','','View source text'),make('pre','',[paper.doi,paper.evidence].filter(Boolean).join('\n')));row.append(more)}
+  const remove=make('button','link','Remove paper');remove.type='button';remove.onclick=()=>{draft.papers.splice(i,1);drawPapers()};row.append(remove);
+  return row
+ }));
+ if(!draft.papers.length)$('papers').append(make('p','empty','No papers yet. Add the journal, impact factor and indexing.'));
  showQualification()
 }
 function closeEditor(action){
  if(!draft)return;
- const i=model.people.indexOf(draft);
+ const at=model.people.indexOf(draft);
  if(action==='save'){
-  if(!$('name').value.trim()||!draft.flags.length){$('formError').textContent='Add a name and at least one nomination.';return}
-  if(model.people.some(p=>p!==draft&&uniqueName(p.name)===uniqueName(draft.name))){$('formError').textContent='This person is already on the roster. Edit their nominations instead.';return}
-  if(awards.some((a,j)=>members(j).length>12)){$('formError').textContent='A category can have up to 12 nominees.';return}
-  if(backup&&JSON.stringify(backup.papers)!==JSON.stringify(draft.papers))draft.papersEdited=true;
- }else if(action==='cancel'&&!added){model.people[i]=backup;cachePerson(backup).then(draw)}
- else{photos.delete(draft.id);model.people.splice(i,1)}
- cleanSelections(model);
- let dest=active;
- if(action==='save'&&!draft.flags.includes(awards[active].id))dest=awards.findIndex(a=>draft.flags.includes(a.id));
- $('edit').close();draft=null;backup=null;goTo(dest);if(action!=='cancel')remember()
-}
-function jobItem(j){
- return {...awards[j],layout:displayFor(j).layout||'auto',people:audienceRoster(j).map(p=>({name:p.name,id:p.id,program:p.program,photo:p.photo||letterPhoto(p.name)})),
-  winners:winners(j).map(p=>({id:p.id,highlight:description(p,j),sub:subline(p,j),pages:achievementPages(p,j)}))}
-}
-async function saveDeck(scope,externalFile=null){
- if(busy)return;pause();busy=true;lock(true);
- try{
-  const full=scope==='full',list=scope==='pair'?[jobItem(active)]:awards.map((a,j)=>jobItem(j));
-  const neutral=scope==='nomOnly';
-  if(neutral)for(const item of list)item.winners=[];
-  const payload={awards:list,motion:!neutral&&$('motion').checked,event:model.event,rate:rate(),walk:walk()};
-  message(full?'Preparing the full event file with its original videos. This can take a minute.':'Creating editable PowerPoint slides…');
-  await new Promise(r=>setTimeout(r,30));const file=await createDeck(payload,externalFile);
-  saveFile(file,'DC-PG 2026 - '+(full?'Event':neutral?'Nominees':scope==='pair'?awards[active].label:'All awards')+'.pptx');
-  message(neutral?'Five nominee slides saved without winner details. Advance manually between awards.':'PowerPoint ready. Start on slide '+(full?9:1)+' with timings enabled. '+(walk()?'Recipients advance after '+walk()+' seconds. Advance manually at the end of each category.':'Click after each winner to continue.'));
-  $('notice').scrollIntoView({block:'nearest'})
- }catch(e){error(e)}finally{busy=false;lock(false)}
+  const chosen=[...$('flags').querySelectorAll('input:checked')].map(box=>box.value),lost=awardSources(model.awards).find(source=>chosen.includes(source.key)&&!source.awards.some(award=>accepts(award,draft.program)));
+  const problem=!$('name').value.trim()?'Enter a name.':added&&!chosen.length?'Choose at least one nomination.':
+   lost?'No '+lost.title+' award accepts '+(draft.program||'a blank programme')+'. Change the programme, or the award in Settings.':
+   model.people.some(person=>person!==draft&&sameName(person.name)===sameName(draft.name))?'This person is already on the roster. Edit their nominations instead.':'';
+  if(problem){$('formError').textContent=problem;return}
+  if(backup){
+   draft.removed=[...new Set([...backup.removed,...backup.flags])].filter(id=>!draft.flags.includes(id));
+   if(JSON.stringify(backup.papers)!==JSON.stringify(draft.papers))draft.papersEdited=true
+  }
+ }else if(action==='cancel'&&!added){model.people[at]=backup;cachePhoto(backup).then(draw)}
+ else{photos.delete(draft.id);model.people.splice(at,1)}
+ const stay=action!=='save'||!added||draft.flags.includes(activeAward().id)?active:model.awards.findIndex(award=>draft.flags.includes(award.id));
+ cleanChoices(model);$('edit').close();draft=backup=picture=null;goTo(stay);
+ if(action!=='cancel')remember()
 }
 $('cancel').onclick=()=>closeEditor('cancel');$('edit').oncancel=e=>{e.preventDefault();closeEditor('cancel')};
 $('form').onsubmit=e=>{e.preventDefault();closeEditor('save')};
-$('remove').onclick=()=>{if(confirm('Remove this nominee from all five awards?'))closeEditor('delete')};
-$('newPaper').onclick=()=>{draft.papers.push({journal:'',factor:'',rank:'unknown',source:'Manual entry'});drawPapers();$('papers').lastChild.querySelector('input').focus()};
-$('name').oninput=$('degree').onchange=$('flags').onchange=live;
-$('add').onclick=()=>editPerson(null);$('clearPhoto').onclick=()=>{draft.photo='';live()};
-fileAction('choosePhoto','photo',async files=>{draft.photo=await fileAsImage(files[0]);$('avatar').src=draft.photo;live()});
-fileAction('upload','sheet',async files=>{
- await readSelectedWorkbook(files[0])
-});
-$('useCurrent').onclick=async()=>{
- if(busy||draft)return;
- pause();lock(true);
- try{await importBook(null,false,true)}catch(e){error(e)}finally{lock(false);render()}
+$('remove').onclick=()=>{
+ const award=activeAward(),name=backup.name,whole=backup.flags.length<2;
+ if(!confirm(whole?'Delete '+name+' from this event?':'Remove '+name+' from '+tabName(award)+' only? Their profile and other nominations stay.'))return;
+ if(whole){closeEditor('delete');message(name+' was deleted.');return}
+ const at=model.people.indexOf(draft);
+ draft=model.people[at]=structuredClone(backup);draft.flags=draft.flags.filter(id=>id!==award.id);draft.removed=[...new Set([...draft.removed,award.id])];
+ model.people[at]=draft;cachePhoto(draft);cleanChoices(model);$('edit').close();draft=backup=picture=null;goTo(active);remember();
+ message(name+' was removed from '+tabName(award)+' only. Use Add from roster to bring them back.')
 };
-fileAction('refreshList','researchFile',async files=>{
- const winner=winners(active)[0],key=awards[active].id;
- if(!winner||active>=2)return;
+$('addExisting').onclick=()=>{
+ const person=model.people.find(person=>person.id===$('restorePerson').value),award=activeAward();
+ if(!person||person.flags.includes(award.id))return;
+ person.flags.push(award.id);person.removed=person.removed.filter(id=>id!==award.id);delete entryOf(person,award).omit;
+ chosenChanged();message('Added '+person.name+' to '+tabName(award)+'.')
+};
+$('newPaper').onclick=()=>{draft.papers.push({journal:'',factor:'',rank:'unknown',source:'',doi:'',evidence:''});drawPapers();$('papers').lastChild.querySelector('input').focus()};
+$('name').oninput=$('degree').oninput=$('place').oninput=$('flags').onchange=live;
+$('add').onclick=()=>{if(model.awards.length)editPerson(null);else message('Add an award in Settings first.',true)};
+$('clearPhoto').onclick=()=>{draft.photo='';picture=null;$('cropRow').hidden=true;live()};
+function cropAgain(){
+ draft.photo=cropPhoto(picture,{zoom:Number($('cropZoom').value),across:Number($('cropX').value),down:Number($('cropY').value)});$('avatar').src=draft.photo;live()
+}
+for(const id of ['cropZoom','cropX','cropY'])$(id).oninput=cropAgain;
+fileAction('choosePhoto','photo',async([file])=>{
+ picture=await readPicture(file);$('cropZoom').value=1;$('cropX').value=.5;$('cropY').value=.28;$('cropRow').hidden=false;$('formError').textContent='';cropAgain()
+});
+
+// Importing a workbook
+async function importWorkbook(file){
+ if(busy||document.querySelector('dialog[open]'))return;
+ pause();message('Reading '+file.name+'…');lock(true);
+ let parsed;
+ try{parsed=readWorkbook(await readSheets(file),model.awards)}finally{lock(false)}
+ message('');lastBook={parsed,name:file.name};await reviewImport()
+}
+async function reviewImport(){
+ const {parsed,name}=lastBook,links=linkColumns(parsed,model.awards),sources=awardSources(model.awards),free=sources.filter(source=>![...links.values()].includes(source.key)),matched=[...links.values()].some(Boolean);
+ const own=!model.sample&&model.people.length>0;
+ for(const [column,key] of links)if(!key)links.set(column,'new');
+ if(!own&&!free.length&&![...links.values()].includes('new')){await applyImport(links,{});return}
+ $('matchText').textContent=plural(parsed.people.length,'nominee')+' in '+name+' ('+parsed.sheet+'). Check which award each column belongs to.';
+ $('matchRows').replaceChildren(...[...links].map(([column,key])=>{
+  const row=make('label','matchRow'),select=make('select');select.dataset.column=column;
+  select.append(new Option('Add as a new award','new'),...sources.map(source=>new Option(source.awards.map(tabName).join(' and '),source.key)),new Option('Ignore','skip'));select.value=key;
+  row.append(make('span','',column),select);return row
+ }));
+ $('dropRow').hidden=!free.length;$('dropAwards').checked=model.sample||!matched;
+ $('dropText').textContent='Remove awards that are not in this workbook: '+listed(free.map(source=>source.awards.map(tabName).join(' and ')));
+ const known=parsed.people.some(person=>model.people.some(other=>plainKey(other.name)===plainKey(person.name)));
+ $('keepRow').hidden=!own;$('matchForm').elements.keep.value=known?'yes':'no';$('match').showModal()
+}
+$('matchForm').onsubmit=async e=>{
+ e.preventDefault();
+ const links=new Map([...$('matchRows').querySelectorAll('select')].map(select=>[select.dataset.column,select.value]));
+ const keys=[...links.values()].filter(key=>!['new','skip'].includes(key));
+ if(new Set(keys).size<keys.length){$('matchText').textContent='Two columns point to the same award. Choose a different award for one of them.';return}
+ $('match').close();
+ try{await applyImport(links,{drop:!$('dropRow').hidden&&$('dropAwards').checked,keep:!$('keepRow').hidden&&$('matchForm').elements.keep.value==='yes'})}catch(problem){error(problem)}
+};
+$('cancelMatch').onclick=()=>{$('match').close();message('Import cancelled. Nothing was changed.')};
+async function applyImport(links,{drop=false,keep=false}){
+ const {parsed,name}=lastBook,old=model,wasSample=old.sample;let awards=[...old.awards];
+ for(const [column,choice] of links)if(choice==='skip')links.set(column,'');
+ else if(choice==='new'){
+  const award=awardFromColumn(column,parsed);
+  awards.push(award);links.set(column,sourceKey(award))
+ }
+ const linked=new Set(links.values());
+ if(drop)awards=awards.filter(award=>linked.has(sourceKey(award)));
+ const {people,warnings,picks,scored}=peopleFrom(parsed,links,awards),before=new Map(old.people.map(person=>[plainKey(person.name),person])),missing=[];
+ const next={...old,awards,people,warnings,picks,scores:{},byScore:{},filename:name,sample:false};
+ for(const person of people){
+  const previous=wasSample?null:before.get(plainKey(person.name));
+  if(!previous)continue;
+  person.photo=previous.photo;
+  if(!keep)continue;
+  person.id=previous.id;person.organisation||=previous.organisation;person.removed=previous.removed;person.flags=person.flags.filter(id=>!previous.removed.includes(id));
+  for(const [id,entry] of Object.entries(previous.entries))for(const key of ['detail','caption','list','omit'])if(entry[key]!=null)(person.entries[id]??={})[key]=entry[key];
+  if(previous.papersEdited)Object.assign(person,{papers:structuredClone(previous.papers),papersEdited:true});
+  else person.papers.push(...previous.papers.filter(paper=>!paper.source))
+ }
+ if(keep){
+  const names=new Set(people.map(person=>plainKey(person.name))),manual=old.people.filter(person=>person.manual&&!names.has(plainKey(person.name)));
+  people.push(...manual);
+  for(const award of awards)for(const person of old.awards.includes(award)?winners(award):[])if(!people.some(other=>other.id===person.id&&other.flags.includes(award.id)))missing.push(person.name+' ('+tabName(award)+')');
+  Object.assign(next,{picks:{...structuredClone(old.picks),...picks},scores:structuredClone(old.scores),byScore:structuredClone(old.byScore)})
+ }
+ // People were named by their position in the workbook, so use the kept identity for imported places.
+ for(const id of Object.keys(next.picks))next.picks[id]=pickIds(next.picks[id]).map(key=>people.find(person=>person.id===key||plainKey(person.name)===key)?.id).filter(Boolean);
+ cleanChoices(next);
+ const ranks=scored.map(id=>awards.find(award=>award.id===id)).filter(award=>award.select!=='papers').map(tabName);
+ await useModel(next,{keepAward:true});remember();
+ message(plural(people.length,'nominee')+(keep?' updated':' imported')+' from '+name+'.'+(ranks.length?' Scores were found for '+listed(ranks)+'.':'')+(missing.length?' No longer nominated: '+listed(missing)+'.':'')+(wasSample?' Set the event name, logo and colours in Settings.':''),missing.length>0)
+}
+$('ownBook').onclick=()=>$('upload').click();
+fileAction('upload','sheet',([file])=>importWorkbook(file));
+// Refresh the evidence of one recipient and leave every choice alone
+fileAction('refreshList','listSheet',async([file])=>{
+ const award=activeAward(),person=focused();if(!person||!award.pages)return;
+ const parsed=readWorkbook(await readSheets(file),model.awards),{people}=peopleFrom(parsed,linkColumns(parsed,model.awards),model.awards);
+ const match=people.find(other=>plainKey(other.name)===plainKey(person.name))?.entries[award.id];
+ if(!match?.found?.list)throw Error('No submission for '+person.name+' was found in this workbook. The list is unchanged.');
+ const entry=entryOf(person,award);
+ if(entry.list!=null&&!confirm('Replace your edited list for '+person.name+' with the one in this workbook?'))return;
+ entry.found=match.found;entry.source=match.source;delete entry.list;
+ refresh();showDetails();remember();viewPage();message('Updated the list for '+person.name+'. Selections are unchanged.')
+});
+
+// Setup files
+const isBlank=()=>!model.people.length&&!model.event&&model.awards.length<2;
+const confirmReplace=()=>model.sample||isBlank()||confirm('Replace the event on screen? Save its setup first if you want to keep it.');
+async function loadSetup(file){
+ let saved;
+ try{saved=JSON.parse(await file.text())}catch{throw Error('This is not a setup file saved by the slide maker.')}
+ if(![1,2].includes(saved?.version)||!saved.model)throw Error('This is not a setup file saved by the slide maker.');
+ const next=readModel(saved.model);
+ if(!confirmReplace())return;
+ lastBook=null;await useModel(next,{message:saved.template?'Template loaded. Import a workbook to add the nominees.':'Setup loaded with '+plural(next.people.length,'nominee')+'.'});remember()
+}
+function saveSetup(template=false){
+ const values=template?{...model,people:[],picks:{},scores:{},byScore:{},warnings:[],filename:'',sample:false}:model;
+ saveFile(new Blob([JSON.stringify({version:2,template,model:values})],{type:'application/json'}),fileName(template?'Template.json':'Setup.json'));
+ message(template?'Template saved. Load it next time, then import the new workbook.':'Setup saved with photos, evidence and selections. Keep this file private.')
+}
+fileAction('load','setup',([file])=>loadSetup(file));
+$('save').onclick=()=>saveSetup();
+fileAction('photos','batch',matchPhotos);
+
+// Exports
+async function clipParts(){
+ const result={film:null,music:null};
+ if(!$('motion').checked)return result;
+ if(clips.music)result.music={kind:clips.music.kind,bytes:new Uint8Array(await clips.music.file.arrayBuffer())};
+ if(clips.film)result.film={kind:clips.film.kind,seconds:clips.film.seconds,ratio:clips.film.poster.width/clips.film.poster.height,poster:await canvasBytes(clips.film.poster,'image/jpeg',.9),bytes:new Uint8Array(await clips.film.file.arrayBuffer())};
+ return result
+}
+async function exportDeck(kind,options={}){
+ if(busy)return;
  pause();lock(true);
  try{
-  const people=rosterFrom(await workbookRows(files[0])).people;
-  const match=people.find(q=>q.program===winner.program&&fieldKey(q.name)===fieldKey(winner.name));
-  if(!match?.flags.includes(key)||!match.research?.list)throw Error('No matching Research Excellence submission found for '+winner.name+'. The existing list is unchanged.');
-  if(winner.achievements!=null&&!confirm('Replace your edited achievements for '+winner.name+' with the list in this workbook?'))return;
-  winner.research=match.research;winner.source??={};winner.source[key]=match.source[key];
-  delete winner.achievements;remember();setHighlight();jump(0);
-  message('Updated the achievements for '+winner.name+'. All award selections and rankings are unchanged.')
- }finally{lock(false);setHighlight()}
- viewPage()
-});
-async function readSelectedWorkbook(file){
- if(busy||$('edit').open)return;
- if(!/\.xlsx$/i.test(file.name))throw Error('Choose a saved .xlsx file. Your current setup is unchanged.');
- pause();message('Reading '+file.name+'…');lock(true);
- try{await importBook(file)}finally{lock(false);render()}
+  const neutral=kind==='names',awards=kind==='one'?[activeAward()]:model.awards.filter(neutral?canList:isReady);
+  message('Creating PowerPoint slides…');await new Promise(done=>setTimeout(done,30));
+  const slides=deckSlides(awards,neutral,kind==='all'),file=await createDeck({slides,neutral,...neutral?{}:await clipParts(),...options});
+  const left=model.awards.filter(award=>!awards.includes(award)&&kind!=='one').map(tabName);
+  saveFile(file,fileName((neutral?'Nominees':kind==='one'?tabName(awards[0]):kind==='deck'?'Full deck':'All awards')+'.pptx'));
+  message((neutral?plural(slides.length,'nominee slide')+' saved without any winner details.':plural(slides.length,'slide')+' ready.'+(kind==='deck'?' The awards start on slide '+(options.range.from+1)+'.':'')+(walk()?' Winners advance after '+walk()+' seconds.':' Click after each winner to continue.'))+(left.length?' Left out: '+listed(left)+'.':''))
+ }catch(problem){error(problem)}finally{lock(false)}
 }
+$('pair').onclick=()=>exportDeck('one');$('awards').onclick=()=>exportDeck('all');$('nomOnly').onclick=()=>exportDeck('names');
+$('winnersList').onclick=()=>{
+ const rows=[['Award','Result','Name','Programme','Organisation','Highlight']];
+ for(const award of model.awards){
+  const chosen=winners(award);
+  for(const person of chosen){
+   const place=placement(person,chosen,award,model);
+   rows.push([award.title,place.caption.split('   /')[0],person.name,person.program,person.organisation||model.organisation,detailOf(person,award)])
+  }
+ }
+ // A leading apostrophe stops a spreadsheet from running text that looks like a formula.
+ const cell=text=>'"'+String(text).replace(/^(?=[=+@\t-])/,"'").replaceAll('"','""')+'"';
+ saveFile(new Blob(['\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv'}),fileName('Winners.csv'));message(plural(rows.length-1,'recipient')+' saved for certificates or a mail merge.')
+};
+let deckFile=null;
+async function chooseDeck(file){
+ if(busy||document.querySelector('dialog[open]'))return;
+ pause();message('Reading '+file.name+'…');lock(true);
+ try{deckFile=await openDeck(file)}finally{lock(false)}
+ message('');
+ const {slides}=deckFile,found=findAwardSlides(slides,model.awards),options=()=>slides.map((slide,i)=>new Option((i+1)+'.  '+(slide.lines.slice(0,3).join(' · ')||slide.name||'No text').slice(0,70),i));
+ $('deckFrom').replaceChildren(...options());$('deckTo').replaceChildren(...options());$('deckAfter').replaceChildren(new Option('The start',-1),...options());
+ $('deckFrom').value=found?.from??0;$('deckTo').value=found?.to??0;$('deckAfter').value=slides.length-1;
+ $('deckForm').elements.place.value=found?'replace':'insert';
+ $('deckText').textContent=file.name+' has '+plural(slides.length,'slide')+'. '+(found?'Slides '+(found.from+1)+' to '+(found.to+1)+' look like the old award slides.'+(found.others?' '+plural(found.others,'other slide')+' outside this range also mention an award. Check them afterwards.':''):'No award slides were found in it.');
+ deckChoice();$('deck').showModal()
+}
+function deckChoice(){const replace=$('deckForm').elements.place.value==='replace';$('replaceRow').hidden=!replace;$('insertRow').hidden=replace}
+$('deckForm').onchange=deckChoice;
+$('deckForm').onsubmit=e=>{
+ e.preventDefault();
+ const insert=$('deckForm').elements.place.value==='insert',from=insert?Number($('deckAfter').value)+1:Number($('deckFrom').value),to=Number($('deckTo').value);
+ if(!insert&&to<from){$('deckText').textContent='The last slide comes before the first one. Check the range.';return}
+ $('deck').close();const target=deckFile;deckFile=null;exportDeck('deck',{target,range:{insert,from,to}})
+};
+$('cancelDeck').onclick=()=>{$('deck').close();deckFile=null};
+fileAction('full','template',([file])=>chooseDeck(file));
+
+// Dropping files anywhere on the page
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()});
 document.addEventListener('drop',async e=>{
- e.preventDefault();const file=e.dataTransfer.files[0];
- if(!file||document.fullscreenElement||$('edit').open||busy)return;
- try{await readSelectedWorkbook(file)}catch(err){error(err)}
+ const files=[...e.dataTransfer.files];
+ if(!files.length)return;
+ e.preventDefault();
+ if(busy||document.fullscreenElement||document.querySelector('dialog[open]'))return;
+ const of=pattern=>files.find(file=>pattern.test(file.name)),pictures=files.filter(file=>file.type.startsWith('image/'));
+ try{
+  if(of(/\.(?:xlsx|xlsm|csv)$/i))await importWorkbook(of(/\.(?:xlsx|xlsm|csv)$/i));
+  else if(of(/\.json$/i))await loadSetup(of(/\.json$/i));
+  else if(of(/\.pptx$/i)){if(model.awards.some(isReady))await chooseDeck(of(/\.pptx$/i));else throw Error('Choose a winner before adding slides to a deck.')}
+  else if(pictures.length)await matchPhotos(pictures);
+  else throw Error('Drop an Excel workbook, a saved setup, a PowerPoint file or photos here.')
+ }catch(problem){error(problem)}
 });
-fileAction('photos','batch',async files=>{
- const n=await matchFiles(model.people,files);
- await Promise.all(model.people.map(cachePerson));render();remember();message(n+' photos matched by filename. Use Edit for any remaining photos.')
-});
-fileAction('load','setup',async files=>{
- const item=JSON.parse(await files[0].text());
- if(item.version===3&&Array.isArray(item.settings?.eventIds)){
-  // Old event setups used positions. Restore by matching identity, never by position in the new roster.
-  const old=item.settings;
-  const next=structuredClone(model);next.picks={};
-  for(const [j,a] of awards.entries()){
-   if(j===2)continue;
-   const position=j<2?1-j:j,index=old.eventIds[position],id=savedInputs.legacy[position]?.[index];
-   const p=next.people.find(p=>fieldKey(p.name)===id&&p.flags.includes(a.id));
-   if(!p)continue;
-   next.picks[a.id]=p.id;
-   const detail=old.edits?.['e-'+position+'-'+index];
-   if(typeof detail==='string')p.details[a.id]=detail.slice(0,140)
-  }
-  await restore(next);remember();
-  message('Restored '+Object.keys(next.picks).length+' matching single-award choices. Check the High Impact rankings separately.');
-  return
- }
- if(item.version!==1)throw Error('Choose a setup saved by this slide maker.');
- await restore(item.model);remember();message('Saved nominations, photos and winner choices loaded.')
-});
-$('save').onclick=()=>{
- saveFile(new Blob([JSON.stringify({version:1,model})],{type:'application/json'}),'DC-PG slide setup.json');
- message('Private setup saved with photos, excerpts, selections, rankings and display settings. Use Load setup to restore it.')
-};
-$('event').oninput=e=>{model.event=e.target.value;draw();remember()};
-$('highlight').oninput=()=>{
- const p=winners(active).find(p=>p.id===focusId);if(!p)return;
- p.details[awards[active].id]=$('highlight').value;$('counter').textContent=$('highlight').value.length+' / 140';
- remember();pause();jump(winnerTime(winners(active).indexOf(p)),true)
-};
-$('first').onclick=()=>{pause();jump(0)};$('last').onclick=()=>viewWinner(Math.max(0,winners(active).findIndex(p=>p.id===focusId)));
-$('play').onclick=()=>{if(!running)stage.scrollIntoView({block:'center'});toggle()};$('again').onclick=()=>{pause();jump(0);play()};$('record').onclick=movie;
-$('seek').oninput=e=>jump(Number(e.target.value));
-$('present').onclick=()=>{pause();jump(0);fullscreen(false)};$('all').onclick=()=>fullscreen(true);
-$('audio').onclick=()=>{silent=!silent;if(speaker)speaker.gain.value=silent?0:1;else music.muted=silent;$('audio').textContent=silent?'Unmute':'Mute'};
-$('motion').onchange=()=>{pause();draw()};
-for(const k of ['pair','awards','nomOnly'])$(k).onclick=()=>saveDeck(k);
-fileAction('full','template',files=>saveDeck('full',files[0]));
-$('next').onclick=()=>goTo((active+1)%5);
-stage.onclick=()=>{
- if(recording||busy||!document.fullscreenElement)return;
- if(held||canAdvance())advance();
- else toggle()
-};
-$('resetText').onclick=()=>{
- const row=winners(active).find(p=>p.id===focusId);
- if(!row)return;
- delete row.details[awards[active].id];remember();viewWinner(winners(active).indexOf(row))
-};
-async function start(){
- if(!info.template)$('motion').checked=false;
- render();
- const motionLoaded=loadMedia().catch(e=>message('Motion unavailable. '+e.message,true));
- let recent=null;
- try{recent=JSON.parse(localStorage.getItem(sessionKey))}catch{}
- if(recent){
-  try{await restore(recent);$('privacy').textContent='Restored this browser’s setup. Import Excel to refresh the roster.';return}
-  catch{}
- }
- if(eventRoster.length)await importBook(null,true);
- else message('Import Excel or add a nominee to begin.');
- await motionLoaded
-}
-start().catch(error)
 
+// Preview buttons
+$('play').onclick=()=>{if(!running)toStage();toggle()};
+$('again').onclick=()=>{refresh(true);play()};
+$('first').onclick=()=>showSlide(0);
+$('last').onclick=()=>{if(focused())showSlide(slideOf('winner',focused()))};
+$('seek').oninput=e=>seek(Number(e.target.value));
+$('present').onclick=()=>present(false);$('all').onclick=()=>present(true);
+$('audio').onclick=()=>setMuted(!muted);
+$('record').onclick=recordVideo;
+$('next').onclick=()=>goTo(active+1);
+
+async function begin(){
+ let saved=null;
+ try{saved=await store.get('model')}catch{}
+ if(saved)try{await useModel(readModel(saved));$('privacy').textContent='Restored from this browser.'}catch{saved=null}
+ if(!saved)await loadSample();
+ for(const kind of ['music','film'])try{const clip=await store.get(kind);if(clip)await setClip(kind,new File([clip.blob],clip.name))}catch{}
+ refresh();render()
+}
+document.addEventListener('DOMContentLoaded',()=>begin().catch(error));

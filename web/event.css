@@ -31,14 +31,7 @@ aside{min-width:0}
 #timing{border-top:1px solid var(--line);padding-top:14px}
 #ranking:not(:empty){display:flex;flex-direction:column}
 #tabs{margin-bottom:12px}
-@media(max-width:940px){
- #tabs{grid-template-columns:repeat(6,minmax(0,1fr));overflow:visible}
- #tabs button{grid-column:span 2;padding:8px;overflow:hidden}
- #tabs button:nth-child(n+4){grid-column:span 3;border-top:1px solid var(--line)}
- #tabs button:nth-child(3){border-right:none}
- #tabs b{font-size:14px}#tabs small{font-size:12px}
-}
-@media(max-width:570px){#tabs b:before{display:none}#tabs button{padding:7px}#tabs small{font-size:11px}}
+@media(max-width:940px){#tabs button{padding:8px 12px}#tabs b{font-size:14px}#tabs small{font-size:12px}}
 #displayOptions{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px;margin-bottom:18px}
 #displayOptions label{font-size:13px;display:flex;align-items:center;gap:8px}
 #displayOptions select{padding:7px 9px;font-size:14px;width:auto;margin:0;cursor:pointer}
@@ -50,7 +43,7 @@ aside{min-width:0}
 @media(max-height:820px) and (min-width:941px){.topline{margin:10px 0 9px}#displayOptions{margin-bottom:10px}#rosterBar{margin-bottom:6px}#warnings{margin-bottom:9px}#tabs{margin-bottom:8px}.topline h1{font-size:31px}.screen{max-width:min(100%,calc((100vh - 92px)*1.7778))}}
 #timing .heading{justify-content:flex-start;gap:14px;flex-wrap:wrap}
 #timing select,#ranking select{width:auto;font-size:14px;padding:6px 10px;cursor:pointer}
-#walkHelp,#ranking>p{font-size:13px}
+#walkHelp,#ranking>p{font-size:13px}#ranking>p{margin-bottom:9px}
 #cue:not(:empty){margin-top:8px;font-size:14px;color:#146357;font-weight:600}
 .rankHead{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;margin-bottom:7px}
 .rankHead label{display:flex;gap:10px;align-items:center}
@@ -79,9 +72,79 @@ footer{margin:0}
 #currentPage{font-size:13px}
 #research [hidden],#research[hidden]{display:none}
 #seeResearch[hidden]{display:none}
-#rosterUpdate:not([hidden]){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:10px 0;padding:10px 15px;background:#fff3d8;color:#533d12;border-left:3px solid #c68b29;font-size:14px}
-#rosterUpdate button{font-size:14px;padding:7px 12px}
+#sampleNote{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:10px 0 14px;padding:10px 15px;background:#fff3d8;color:#533d12;border-left:3px solid #c68b29;font-size:14px}
+#sampleNote button{padding:7px 12px}
 #research #researchNote{overflow-wrap:anywhere}
 @media(min-width:941px) and (max-width:1210px){.person label{grid-template-columns:27px 1fr 14px;gap:4px}.person img{width:27px;height:27px}.person .who b{font-size:13px}.person .who small{font-size:11.5px}.person{padding:5px}}
 @media(max-width:640px){.brand{font-size:21px}.bar{padding:10px 0}.topline{margin-top:16px}#rosterBar .actions{gap:5px 14px}#people{grid-template-columns:1fr}.person{display:flex;padding:9px}.person label{flex:1}.person .link{margin-left:12px}.person .who small{font-size:13px}.toolrow .actions{gap:9px}.toolrow button{font-size:13px}.export .heading{gap:10px}#privacy{line-height:1.5}}
+#existing{margin:14px 0;font-size:14px}
+#existing summary{color:#155c58;cursor:pointer;margin-bottom:8px}
+#existing select{min-width:0;flex:1}
+#topScores{font-size:13px;margin-top:8px}
+.empty{grid-column:1/-1}
+#captionRow{display:block;margin:8px 0 2px}
+#winnersList{margin-top:13px}
+#ranking .rank[data-place="1"]{background:#fff3d6;box-shadow:inset 4px 0 #ba820d}
+#ranking .rank[data-place="2"]{background:#edf3f7;box-shadow:inset 4px 0 #8da1b1}
+#ranking .rank[data-place="3"]{background:#fff5ed;box-shadow:inset 4px 0 #bc7c4c}
+#ranking .standing{width:92px;font-size:14px;line-height:1.15;overflow-wrap:anywhere}
+#ranking [data-place="1"] .factor{font-size:19px;color:#805006}
+#ranking [data-place="2"] .standing{color:#405670}
+#ranking [data-place="3"] .standing{color:#905121}
+#ranking .rank[data-place]{flex-wrap:wrap;padding-left:12px}
+#ranking .rank .who{min-width:115px}
+#remove{text-align:left}
+@media(max-width:760px){#ranking .rank{flex-wrap:wrap}}
 
+/* Dialogs */
+.check{display:flex;align-items:center;gap:9px;font-weight:400}
+.check input{margin:0}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.danger{color:#94442b}
+#cropRow{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0 0 16px}
+#cropRow label{font-weight:400;font-size:13px}
+input[type=range]{width:100%;accent-color:var(--navy)}
+#settings{margin-top:5.5vh;margin-bottom:auto}
+@media(min-width:941px){#settings::backdrop{background:transparent}#settings{box-shadow:0 6px 60px #07142166}}
+#settings label{display:block;margin:13px 0}
+#settings .check{display:flex}
+#settings label small{display:block;font-weight:400;font-size:12.5px;margin-top:3px}
+#settings section>p{font-size:13px;margin:10px 0}
+#settings .heading{margin-bottom:12px}
+#settingPages{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin-bottom:6px}
+#settingPages button{padding:8px 10px;border-radius:5px 5px 0 0;font-size:13.5px}
+#settingPages [aria-pressed=true]{background:#fff4d9;box-shadow:inset 0 -3px #b98834}
+#settingsNote{color:#155c58;background:#e1f0eb;margin:10px 0;padding:9px 14px;border-radius:5px}
+#settingsNote.bad{color:#923c22;background:#fcf1dc}
+#settings .titles{display:block;border-top:1px solid var(--line);margin-top:17px;padding-top:4px}
+#settings .titles .check{font-weight:600}
+.titles [data-part]{margin-bottom:7px}
+.joined{display:grid;grid-template-columns:1.15fr 1fr;gap:6px}
+.joined select,.joined input{padding-left:7px;padding-right:5px}
+#awardList{margin:10px 0}
+.awardRow{display:flex;align-items:center;border:1px solid var(--line);border-bottom:0}
+.awardRow:first-child{border-radius:6px 6px 0 0}
+.awardRow:last-child{border-bottom:1px solid var(--line);border-radius:0 0 6px 6px}
+.awardRow.active{background:#fff4d9}
+.awardRow button:first-child{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:baseline;gap:10px;text-align:left;padding:8px 11px;overflow-wrap:anywhere}
+.awardRow small{white-space:nowrap;font-weight:400;font-size:12.5px}
+.awardRow .move{padding:5px 9px;font:16px Arial}
+#awardForm{border-top:1px solid var(--line);margin-top:14px;padding-top:2px}
+#awardForm details{margin:14px 0}
+#swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+.swatch{border-color:var(--line);padding:6px;font-size:13px;font-weight:400}
+.swatch i{display:block;height:36px;border-radius:4px;margin-bottom:5px}
+.swatch[aria-checked=true]{border-color:#b98834;box-shadow:0 0 0 2px #d9b468}
+input[type=color]{display:block;width:100%;height:40px;padding:3px;border:1px solid #b5c3cb;border-radius:5px;background:#fff;cursor:pointer}
+.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+.item small{display:block;font-size:12.5px;overflow-wrap:anywhere}
+.item>button,.item .actions{flex:none}
+.matchRow{display:grid;grid-template-columns:1fr 1.2fr;align-items:center;gap:12px;border-top:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}
+.matchRow select{margin:0}
+#matchText,#deckText{margin:12px 0}
+#match fieldset{display:block}
+#match .check,#deck .check{margin:13px 0;align-items:flex-start}
+#match .check input,#deck .check input{margin-top:2px}
+#deck .pairs,#insertRow{display:grid;margin-left:26px}
+#deck .pairs label,#insertRow{min-width:0}
+@media(max-width:560px){#swatches{grid-template-columns:repeat(3,1fr)}#cropRow{grid-template-columns:1fr}.pairs{grid-template-columns:1fr;gap:0}}
