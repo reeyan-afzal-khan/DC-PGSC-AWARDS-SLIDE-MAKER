@@ -6,13 +6,14 @@
 <title>Award Slide Maker</title><link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="event.css">
 </head>
-<body>
+<body class="loading">
+<div id="loading" role="status">Loading the slide maker…<small>Still waiting? Check your connection, then reload the page.</small></div>
 <header><div class="wrap bar">
 <div class="brand">Award Slide Maker</div>
 <div class="actions"><button id="openSettings">Settings</button><button id="load">Load setup</button><button id="save">Save setup</button><button id="upload" class="gold">Import Excel</button></div>
 </div></header>
 <main class="wrap">
-<div class="topline"><div><h1 id="eventName">Award reveals</h1><p id="summary" role="status">Loading…</p></div>
+<div class="topline"><div><h1 id="eventName">Award reveals</h1><p id="summary" role="status"></p></div>
 <div class="actions"><button id="last" class="outline">Show winner</button><button id="all" class="dark">Play all</button></div></div>
 <div id="sampleNote" hidden><span>This is a sample event with made-up nominees. Try it out, then bring in your own.</span><span class="actions"><button id="ownBook" class="outline">Import my workbook</button><button id="newEvent" class="outline">Start a new event</button></span></div>
 <div id="notice" hidden role="status"></div>

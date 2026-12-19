@@ -619,6 +619,7 @@ $('record').onclick=recordVideo;
 $('next').onclick=()=>goTo(active+1);
 
 async function begin(){
+ if(incomplete)throw Error('A file did not arrive.');
  let saved=null;
  try{saved=await store.get('model')}catch{}
  if(saved)try{await useModel(readModel(saved));$('privacy').textContent='Restored from this browser.'}catch{saved=null}
@@ -626,4 +627,7 @@ async function begin(){
  for(const kind of ['music','film'])try{const clip=await store.get(kind);if(clip)await setClip(kind,new File([clip.blob],clip.name))}catch{}
  refresh();render()
 }
-document.addEventListener('DOMContentLoaded',()=>begin().catch(error));
+document.addEventListener('DOMContentLoaded',()=>begin().then(()=>document.body.classList.remove('loading'),()=>{
+ const note=document.getElementById('loading');
+ note.className='failed';note.textContent='The slide maker could not start. Reload the page. If that does not help, use a current version of Edge or Chrome.'
+}));

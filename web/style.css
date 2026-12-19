@@ -12,6 +12,15 @@ h2{font-size:26px;letter-spacing:-.022em}
 h3{font-size:17px}
 p,small,footer,summary{color:var(--muted);font-size:14px}
 header,.screen{background:var(--navy);color:white}
+/* Until every script has arrived and the event is open, show only the title bar and this note. */
+.loading main,.loading header .actions{visibility:hidden}
+#loading{display:none;position:fixed;inset:38vh 0 auto;justify-items:center;text-align:center;padding:0 24px;gap:16px;color:var(--muted);opacity:0;animation:appear .2s .3s forwards}
+.loading #loading{display:grid}
+#loading:before{content:"";width:46px;height:46px;border:3px solid var(--line);border-top-color:#c19853;border-radius:50%;animation:turn 1s linear infinite}
+#loading.failed:before{display:none}
+#loading small{opacity:0;animation:appear .3s 12s forwards}
+@keyframes appear{to{opacity:1}}
+@keyframes turn{to{transform:rotate(1turn)}}
 header{border-bottom:2px solid #c19853}
 .wrap{width:min(1460px,92%);margin:auto}
 .bar,.topline,.heading,.actions,.controls,.toolrow,.person,.rank,.formEnd,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}

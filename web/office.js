@@ -1,5 +1,7 @@
 'use strict';
 // Reads and writes Office files in the browser: a small ZIP reader, a ZIP writer and XML helpers.
+let incomplete=false;   // This file loads first, so it notices when a later one does not arrive
+addEventListener('error',e=>{if(e.target.src)incomplete=true},true);
 const pptxType='application/vnd.openxmlformats-officedocument.presentationml.presentation';
 const xlsxType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 function parseXml(s){

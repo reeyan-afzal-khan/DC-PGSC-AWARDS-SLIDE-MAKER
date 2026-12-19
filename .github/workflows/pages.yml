@@ -27,6 +27,13 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Pages
         uses: actions/configure-pages@v5
+      - name: Prepare the site
+        run: |
+          # Browsers keep files for ten minutes. A new address for each release keeps them from mixing old and new files.
+          sed -Ei 's/(src|href)="([a-z]+\.(js|css))"/\1="\2?v='"${GITHUB_SHA::8}"'"/g' web/index.html
+          # The tool used to be at /web/. Send old links to the new address.
+          mkdir web/web
+          echo '<!doctype html><meta charset="utf-8"><title>Award Slide Maker</title><meta http-equiv="refresh" content="0;url=../"><a href="../">Open the slide maker</a>' > web/web/index.html
       - name: Upload the tool
         uses: actions/upload-pages-artifact@v3
         with:
