@@ -23,6 +23,7 @@ const awardDefaults={
  only:[],                     // Programmes that can win. Empty means everyone
  column:'',                   // Workbook column that nominates people for this award
  pages:false,pagesTitle:'Achievements',
+ music:true,                  // Play music during this award
  index:'q1',minimum:3,strict:true  // Rule for journal papers
 };
 const newId=()=>crypto.randomUUID().slice(0,8);
@@ -40,7 +41,7 @@ function sampleEvent(){
   closing:{small:'Postgraduate Awards 2026',title:'Congratulations',text:'To our nominees and award recipients'},
   awards:[
    {id:'leadership',label:'Leadership',title:'Postgraduate Leadership and Departmental Services Award',column:'Leadership & Service',
-    select:'several',reveal:'group',selectedOnly:true,caption:'Departmental service',note:'Excluding DC-PGSC members'},
+    select:'several',reveal:'group',selectedOnly:true,caption:'Departmental service'},
    {id:'innovation',label:'Innovation',title:'Research Innovation and Translation Award',column:'Innovation & Translation',
     select:'places',reveal:'group'},
    {id:'impact',label:'High Impact',title:'High Impact Research Excellence Award',column:'High Impact Paper',select:'papers'},
@@ -135,10 +136,10 @@ function placeName(rank,award){
 const medals=['','#FFD470','#DBE9F5','#F2AD79'];
 function placement(person,ordered,award,state){
  const own=person.entries?.[award.id]?.caption;
- if(!isRanked(award))return {rank:0,caption:own??award.caption,color:'accent',px:25};
+ if(!isRanked(award))return {rank:0,caption:own??award.caption,px:25.4};
  const {rank,joint}=standing(person,ordered,award,state);
  const caption=(joint?'Joint ':'')+placeName(rank,award)+(award.select==='papers'&&rank===1?'   /   Highest impact factor':'');
- return {rank,caption:own??caption,color:medals[rank]||'#FFF8E9',px:rank===1?31:rank===2?28:25}
+ return {rank,caption:own??caption,color:medals[rank]||'#FFF8E9',px:rank===1?31.4:rank===2?28:25.4}
 }
 // The private selection never changes the order of the nominee photos.
 function arrange(people,display={}){
@@ -176,21 +177,17 @@ function layout(count,style='auto'){
 }
 
 // One round per recipient. A group reveal shows the nominees once, then each recipient in turn.
+// The last person left needs no nominee slide, because everybody already knows who is next.
 function roundsFor(people,ordered,award){
  const seen=new Set(),rounds=[];
  for(const winner of ordered.length?ordered:[null]){
   const remaining=people.filter(person=>!seen.has(person.id));
   if(winner&&!remaining.some(person=>person.id===winner.id))throw Error('Check the selections for '+tabName(award)+' before presenting.');
-  rounds.push({people:remaining,winner,showGroup:!rounds.length||award.reveal!=='group'});
+  rounds.push({people:remaining,winner,showGroup:!rounds.length||award.reveal!=='group'&&remaining.length>1});
   if(winner)seen.add(winner.id)
  }
  return rounds
 }
 const revealOrder=(ordered,award)=>award.lastFirst&&isRanked(award)?[...ordered].reverse():ordered;
-function leadSeconds(award,count,setting){
- if(Number(setting)>0)return Number(setting);
- return award.reveal==='group'?4:count>12?16:count>5?13:10
-}
-// Seconds from the start of a nominee slide. Each pair is a start and a duration.
-const cueSeconds=4.65;
-const cueTimes=lead=>({heading:[lead-cueSeconds,.60],appear:[lead-4,.85],dissolve:[lead-1.62,.80],roster:[lead-.76,.74]});
+// Seconds between two nominees as they appear. Large groups come in faster.
+const staggerFor=count=>[0,.54,.54,.5,.46,.45,.4,.35,.32,.295,.27][count]??2.7/count;

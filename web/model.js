@@ -6,9 +6,10 @@ const lookDefaults={
  font:'Baskerville Old Face',
  background:'',shade:40,                         // Own picture and how much to darken it, in percent
  logo:'',logoStyle:'original',                   // '', 'sample' or a picture. Original, white or panel
- filmRing:false                                  // The winner video already draws a ring around the photo
+ filmRing:false,                                 // The winner video already draws a ring around the photo
+ moving:true                                     // Moving background
 };
-const rates=[.75,1,1.25,1.5,2],walks=[0,10,15,20,30,45,60,90,120],leads=[0,8,10,15,20,30,45,60,'wait'];
+const rates=[.75,1,1.25,1.5,2],walks=[0,10,15,20,30,45,60,90,120],leads=[0,8,10,15,20,30,45,60];   // 0 waits for the presenter
 const programmes=['PhD','MSc'];
 
 function emptyModel(values={}){
@@ -125,6 +126,7 @@ const isReady=award=>winners(award).length>0&&audience(award).length<=maxNominee
 const canList=award=>members(award).length>0&&members(award).length<=maxNominees;
 const rate=()=>Number(model.rate)||1;
 const walk=()=>Number(model.walk)||0;
+const lead=()=>Number(model.lead)||0;
 
 // Text below the winner's name
 function sublineOf(person,award){
@@ -140,17 +142,16 @@ function detailOf(person,award){
 
 // Every slide of an award, in the order the audience sees them. Each one becomes one PowerPoint slide.
 function slidesFor(award,neutral=false){
- const ordered=neutral?[]:winners(award),slides=[],waits=model.lead==='wait';
- for(const round of roundsFor(audience(award,neutral),revealOrder(ordered,award),award)){
-  const {people,winner}=round,brief=award.reveal==='group'||!winner;
-  if(round.showGroup&&people.length){
-   const group={kind:'group',award,people,winner:brief?null:winner},lead=leadSeconds(award,people.length,waits?0:model.lead);
-   if(brief)slides.push({...group,lead,waits:waits||!winner});
-   else if(waits)slides.push({...group,waits:true,music:true},{...group,lead:cueSeconds+.7,cue:true,still:true,music:true});
-   else slides.push({...group,lead,cue:true,music:true})
+ const ordered=neutral?[]:winners(award),slides=[],together=award.reveal==='group';
+ let group=null;   // The nominee slide shown last
+ for(const {people,winner,showGroup} of roundsFor(audience(award,neutral),revealOrder(ordered,award),award)){
+  if(showGroup&&people.length){
+   group={kind:'group',award,people,winner:together?null:winner};
+   slides.push(group)
   }
   if(!winner)continue;
-  slides.push({kind:'winner',award,people,winner,ordered,morph:!brief,music:!brief});
+  // The portrait grows out of the nominee slide, or flies in from its place there when that slide is already gone.
+  slides.push({kind:'winner',award,winner,ordered,from:together?null:group,morph:!together&&showGroup});
   if(award.pages)for(const page of achievementPages(winner,award))slides.push({kind:'page',award,winner,page})
  }
  return slides

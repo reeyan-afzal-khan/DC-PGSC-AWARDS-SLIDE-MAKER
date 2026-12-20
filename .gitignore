@@ -13,6 +13,7 @@
 *.wav
 ~$*
 !/assets/* - Sample.*
+!/theme/media/*.mp4
 
 # Development files
 .claude/

@@ -6,7 +6,7 @@ Animated nominee and winner slides for award ceremonies, made from an Excel list
 
 **[Open the slide maker →](https://reeyan-afzal-khan.github.io/DC-PGSC-AWARDS-SLIDE-MAKER/)**
 
-[Make an event](#make-an-event) · [Workbook](#workbook) · [Present](#present) · [PowerPoint](#powerpoint) · [Sample files](assets) · [Event videos and anthem](https://1drv.ms/f/c/50d3c3325ed2b7f3/IgDzt9JeMsPTIIBQWxUAAAAAATVSCPRUczTA4mBaxiXJsQs?e=xnGBNF)
+[Make an event](#make-an-event) · [Workbook](#workbook) · [Present](#present) · [PowerPoint](#powerpoint) · [Sample deck](#sample-deck) · [Sample files](assets) · [Event videos and anthem](https://1drv.ms/f/c/50d3c3325ed2b7f3/IgDzt9JeMsPTIIBQWxUAAAAAATVSCPRUczTA4mBaxiXJsQs?e=xnGBNF)
 
 <br clear="left" />
 
@@ -18,7 +18,7 @@ Animated nominee and winner slides for award ceremonies, made from an Excel list
 4. Drop the photos on the page. They are matched by file name, such as `Jane Smith.jpg`.
 5. Choose the winners and check the wording of each slide.
 
-Nothing is uploaded: your event stays in your browser. **Save setup** makes a copy for another computer, and **Settings > Files > Template** keeps the awards and style for next year.
+Nothing is uploaded: your event stays in your browser. **Save setup** makes a copy for another computer, and **Settings > Files > Template** keeps the awards and style for next year. Take your own music and video files along, because a setup only lists their names.
 
 ## Workbook
 
@@ -35,25 +35,40 @@ Highlights, achievement lists and journal papers are drafted from the submission
 
 | Key | Action |
 | --- | --- |
-| Click, Enter, → | Continue |
+| Click, Enter, → | Next slide. With music, the first press fades it and the second moves on |
 | ← | Go back |
 | Space | Pause |
 | B | Black screen |
 | Esc | Leave |
 
+No music is included. Add your own in **Settings > Music and video**: one track for the nominees and one for the winner. An award can have its own two tracks in **Settings > Awards > Music**, or none. You can also choose a video to play behind the winner, or turn off the moving background.
+
 ## PowerPoint
 
-- **Save all awards** makes a full deck, and **Nominees only** leaves out every winner.
+- **Save all awards** makes a full deck with the same animations and moving backgrounds, your own music if you added any, and speaker notes for the operator. **Nominees only** leaves out every winner.
 - **Add to an existing deck** replaces the award slides in your own presentation and keeps all other slides.
 - The moving portrait needs PowerPoint 2019 or Microsoft 365. Older versions show a fade.
+
+## Sample deck
+
+[DC-PG Awards - Sample.pptx](assets/DC-PG%20Awards%20-%20Sample.pptx) covers a whole ceremony with made-up people, from the welcome slide to the closing one. To use it for a new event:
+
+1. Select **Home > Replace** and change 2026 to the new year.
+2. Type the new names. For a photo, right-click the portrait and select **Change Picture**. PowerPoint crops it to fit.
+3. Replace the clips on the safety briefing and anthem slides with the real videos.
+4. In the slide maker, use **Add to an existing deck** to put your awards in place of the sample ones.
+
+For one more slide of any kind, duplicate one that looks right: its background and animations come along. The notes below each slide say what to press and what to change.
+
+The deck has no music. To add a track to a slide, select **Insert > Audio** and set **Animations > Start** to **With Previous**. Then tick **Loop until Stopped** and **Hide During Show** on the **Playback** tab.
 
 ## Repository
 
 | Folder | Contents |
 | --- | --- |
 | `web/` | The tool, in plain JavaScript. It also works offline: open `web/index.html` |
-| `theme/` | Slide artwork, and `build.py`, which packs it into `web/theme.js` |
+| `theme/` | Slide artwork, moving backgrounds and `build.py`, which packs them into `web/` |
 | `assets/` | Sample workbook, sample deck and logo |
 | `.github/` | Publishes `web/` with GitHub Pages after each push to main |
 
-Keep real event files in a folder named `event/`. Git ignores that folder, and every workbook, deck and setup file except the samples.
+Keep real event files in a folder named `event/`. Git ignores that folder, and every workbook, deck, video, sound and setup file except the samples and the moving backgrounds.

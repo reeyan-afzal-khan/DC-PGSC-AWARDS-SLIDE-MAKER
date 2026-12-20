@@ -10,7 +10,7 @@ const colourStyles={
  custom:{name:'Own colours'}
 };
 const headingFonts=['Baskerville Old Face','Georgia','Garamond','Cambria','Palatino Linotype','Times New Roman','Segoe UI','Arial'];
-const soft='#fff9ed';
+const soft='#fff9ed',warm='#fff7e4';
 
 const channels=colour=>[1,3,5].map(i=>parseInt(colour.slice(i,i+2),16));
 const colourOf=rgb=>'#'+rgb.map(v=>Math.round(Math.min(255,Math.max(0,v))).toString(16).padStart(2,'0')).join('');
@@ -32,13 +32,13 @@ function paletteFor(look){
   shades:gold?['#fff9cf','#ffe39b','#df9c40']:[blend(accent,white,.7),blend(accent,white,.25),blend(accent,black,.14)],
   stops:gold?[[0,'#dba850'],[21,'#fff2c0'],[37,'#ffeab0'],[55,'#f7d385'],[70,'#d4a050'],[90,'#ffe6a9'],[100,'#fff0c0']]:
    [[0,blend(accent,black,.16)],[21,blend(accent,white,.6)],[37,blend(accent,white,.4)],[55,accent],[70,blend(accent,black,.18)],[90,blend(accent,white,.35)],[100,blend(accent,white,.6)]],
-  second:navy?'#b9dbf1':blend(base,white,.78),
+  second:navy?'#b9dbf1':blend(base,white,.78),host:gold?'#f5d28d':blend(accent,white,.3),pale:gold?'#ffe1a1':blend(accent,white,.4),
   edge:gold?'#eac885':accent,shadow:navy?'#020d1b':blend(base,black,.72)}
 }
 let palette=paletteFor(lookDefaults);
 
 // Cool tones follow the base colour. Warm tones stay gold or take the accent colour.
-const skyBrightness=42.4;
+const skyBrightness=41;
 function recolour(image){
  return canvasOf(image.width,image.height,(c,w,h)=>{
   c.drawImage(image,0,0);
@@ -72,25 +72,31 @@ function cover(c,image,w,h){
 }
 
 // Everything the slides draw that is not text or a portrait.
-const artwork={sky:null,ring:null,logo:null,skyFile:null,ringFile:null,logoFile:null};
+const artwork={sky:null,ribbons:null,ring:null,logo:null,files:{}};
 let artworkRun=0;
 async function prepareArtwork(){
  const run=++artworkRun,look=model.look;
  palette=paletteFor(look);
  const kit=await kitFiles,original=palette.navy;
- const [sky,ring]=await Promise.all([kitImage('sky.jpg','image/jpeg'),kitImage('reveal-ring.png','image/png')]);
- const next={sky:original?sky:recolour(sky),ring:original?ring:recolour(ring),logo:null};
+ const [sky,ribbons,ring]=await Promise.all([kitImage('sky.jpg','image/jpeg'),kitImage('ribbons.jpg','image/jpeg'),kitImage('reveal-ring.png','image/png')]);
+ const dye=image=>original?image:recolour(image),next={sky:dye(sky),ribbons:dye(ribbons),ring:dye(ring),logo:null,files:{}};
  if(look.background){
   const picture=await loadImage(look.background);
-  next.sky=canvasOf(1920,1080,(c,w,h)=>{cover(c,picture,w,h);c.globalAlpha=look.shade/100;c.fillStyle=palette.shadow;c.fillRect(0,0,w,h)})
+  next.sky=next.ribbons=canvasOf(1920,1080,(c,w,h)=>{cover(c,picture,w,h);c.globalAlpha=look.shade/100;c.fillStyle=palette.shadow;c.fillRect(0,0,w,h)})
  }
  if(look.logo)next.logo=dressLogo(look.logo==='sample'?await kitImage('dc-logo-light.png','image/png'):await loadImage(look.logo),look.logoStyle);
- next.skyFile=original&&!look.background?await kit.bytes('sky.jpg'):await canvasBytes(next.sky,'image/jpeg',.93);
- next.ringFile=original?await kit.bytes('reveal-ring.png'):await canvasBytes(next.ring,'image/png');
- next.logoFile=next.logo&&await canvasBytes(next.logo,'image/png');
+ for(const back of ['sky','ribbons'])next.files[back]=original&&!look.background?await kit.bytes(back+'.jpg'):await canvasBytes(next[back],'image/jpeg',.93);
+ next.files.ring=original?await kit.bytes('reveal-ring.png'):await canvasBytes(next.ring,'image/png');
+ next.files.logo=next.logo&&await canvasBytes(next.logo,'image/png');
+ next.files.note=await canvasBytes(noteIcon(),'image/png');
  if(run!==artworkRun)return false;   // A newer choice is already on its way
  Object.assign(artwork,next);letterCache.clear();return true
 }
+// Marks the music beside an exported slide. The audience never sees it.
+const noteIcon=()=>canvasOf(96,96,(c,w,h)=>{
+ c.fillStyle=palette.base;c.beginPath();c.arc(w/2,h/2,w/2-2,0,2*Math.PI);c.fill();c.strokeStyle=c.fillStyle=palette.edge;c.lineWidth=4;c.stroke();
+ c.font='58px Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('♪',w/2,h/2+4)
+});
 function dressLogo(image,style){
  const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height,k=Math.min(1,960/iw,520/ih),w=iw*k,h=ih*k;
  if(style==='panel'){

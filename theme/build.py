@@ -1,6 +1,6 @@
-"""Pack the artwork, slide master and sample workbook into web/theme.js.
+"""Pack the artwork, slide master and sample workbook into web/theme.js, and theme/media/ into web/media/.
 
-A page opened straight from disk cannot read the files beside it, so they travel inside a script.
+A page opened straight from disk cannot read the files beside it, so they travel inside scripts.
 Run this after changing a file in theme/ or the sample workbook. It needs no extra packages.
 
     python theme/build.py
@@ -13,8 +13,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 theme = Path(__file__).resolve().parent
 root = theme.parent
 
-artwork = ['sky.jpg', 'reveal-ring.png', 'dc-logo-light.png']
-parts = ['theme1.xml', 'slideMaster1.xml', 'slideMaster1.xml.rels', 'slideLayout1.xml']
+artwork = ['sky.jpg', 'ribbons.jpg', 'reveal-ring.png', 'dc-logo-light.png']
+parts = ['theme1.xml', 'slideMaster1.xml', 'slideMaster1.xml.rels', 'slideLayout1.xml', 'notesMaster1.xml']
 
 workbooks = sorted(p for p in (root / 'assets').glob('*.xlsx') if not p.name.startswith('~$'))
 if len(workbooks) != 1:
@@ -36,3 +36,16 @@ script.write_text(
     "const themeKit='%s';\n" % (workbooks[0].name.replace("'", "\\'"), b64encode(buffer.getvalue()).decode('ascii')),
     encoding='utf-8', newline='\n')
 print('Wrote %s (%d KB)' % (script.relative_to(root), script.stat().st_size // 1024))
+
+# Moving backgrounds are larger, so each one is fetched only when an event uses it.
+packs = root / 'web' / 'media'
+packs.mkdir(exist_ok=True)
+media = sorted((theme / 'media').glob('*.mp4'))
+for old in packs.glob('*.js'):
+    if old.stem not in [path.stem for path in media]:
+        old.unlink()
+for path in media:
+    (packs / (path.stem + '.js')).write_text(
+        "mediaPacks['%s']={ending:'%s',data:'%s'};\n" % (path.stem, path.suffix[1:], b64encode(path.read_bytes()).decode('ascii')),
+        encoding='ascii', newline='\n')
+print('Wrote %d files to web/media (%d KB)' % (len(media), sum(p.stat().st_size for p in packs.glob('*.js')) // 1024))

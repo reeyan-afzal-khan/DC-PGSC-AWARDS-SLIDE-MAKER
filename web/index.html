@@ -24,7 +24,7 @@
 <label>Layout<select id="layoutMode"><option value="auto">Automatic</option><option value="one">One row</option><option value="two">Two rows</option></select></label>
 <label>Nominee order<select id="orderMode"><option value="roster">Workbook</option><option value="az">A–Z</option><option value="shuffle">Shuffled</option></select></label>
 <button id="reshuffle" class="outline" title="Shuffle nominee positions again" hidden>Shuffle again</button>
-<label>Nominee slide<select id="lead"><option value="0">Automatic</option><option value="8">8 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option><option value="wait">Wait for presenter</option></select></label>
+<label>Nominee slide<select id="lead"><option value="0">Wait for presenter</option><option value="8">8 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option></select></label>
 <label>After each winner<select id="walk"><option value="0">Wait for presenter</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option><option value="90">90 seconds</option><option value="120">2 minutes</option></select></label>
 <label>Speed<select id="rate"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
 <button class="link" id="resetView">Reset</button>
@@ -66,7 +66,7 @@
 <div class="heading"><h2>Save to PowerPoint</h2><div class="actions">
 <button id="nomOnly" class="outline">Nominees only</button><button id="full" class="outline">Add to an existing deck</button><button id="awards" class="dark">Save all awards</button></div></div>
 <p id="exportHint"></p>
-<label id="motionRow" hidden><input type="checkbox" id="motion" checked> Include the music and winner video</label>
+<label id="motionRow" hidden><input type="checkbox" id="motion" checked> <span id="motionText"></span></label>
 <button id="winnersList" class="link">Download the winners list for certificates (.csv)</button>
 </section>
 <footer><span id="privacy">All files stay on this computer.</span></footer>
@@ -96,8 +96,8 @@
 <label>Event label<input data-model="event" maxlength="40" placeholder="Staff Awards 2027"><small>Top right of every slide</small></label>
 <label>Department or organisation<input data-model="organisation" maxlength="80"><small>Beside the winner’s programme or role</small></label>
 <label>Announcement<input data-model="cue" maxlength="60"><small>Shown just before each winner</small></label>
-<fieldset class="titles" data-title="opening"><label class="check"><input type="checkbox"> Opening slide</label><input data-part="small" maxlength="80" placeholder="Small line above the title" aria-label="Opening, small line"><input data-part="title" maxlength="80" placeholder="Title" aria-label="Opening, title"><input data-part="text" maxlength="160" placeholder="Line below the title" aria-label="Opening, line below"></fieldset>
-<fieldset class="titles" data-title="closing"><label class="check"><input type="checkbox"> Closing slide</label><input data-part="small" maxlength="80" placeholder="Small line above the title" aria-label="Closing, small line"><input data-part="title" maxlength="80" placeholder="Title" aria-label="Closing, title"><input data-part="text" maxlength="160" placeholder="Line below the title" aria-label="Closing, line below"></fieldset>
+<fieldset class="titles" data-title="opening"><label class="check"><input type="checkbox"> Opening slide</label><input data-part="title" maxlength="80" placeholder="Title" aria-label="Opening, title"><input data-part="text" maxlength="160" placeholder="Line below the title" aria-label="Opening, line below"><input data-part="small" maxlength="80" placeholder="Small line at the bottom" aria-label="Opening, small line"></fieldset>
+<fieldset class="titles" data-title="closing"><label class="check"><input type="checkbox"> Closing slide</label><input data-part="title" maxlength="80" placeholder="Title" aria-label="Closing, title"><input data-part="text" maxlength="160" placeholder="Line below the title" aria-label="Closing, line below"><input data-part="small" maxlength="80" placeholder="Small line at the bottom" aria-label="Closing, small line"></fieldset>
 </section>
 <section data-for="awards">
 <p>Awards are presented in this order. Select one to change it.</p>
@@ -115,6 +115,12 @@
 <label class="check" data-when="group"><input type="checkbox" data-award="selectedOnly"> Show only the recipients on the group slide</label>
 <label class="check"><input type="checkbox" data-award="pages"> Add achievement slides after the winner</label>
 <label data-when="pages">Title of the achievement slides<input data-award="pagesTitle" maxlength="60"></label>
+<details><summary>Music</summary>
+<label class="check"><input type="checkbox" data-award="music"> Play music during this award</label>
+<div data-when="music">
+<div class="item" data-clip="music"><div><b>Music for the nominees</b><small></small></div><div class="actions"><button class="outline">Choose</button><button class="link">Remove</button></div></div>
+<div class="item" data-clip="winnerMusic"><div><b>Music for the winner</b><small></small></div><div class="actions"><button class="outline">Choose</button><button class="link">Remove</button></div></div>
+</div></details>
 <details><summary>Wording and eligibility</summary>
 <label>Heading above the nominees<input data-award="heading" maxlength="40"></label>
 <label>Small note below the heading<input data-award="note" maxlength="90"></label>
@@ -134,10 +140,13 @@
 <label id="logoRow">Logo colours<select data-look="logoStyle"><option value="original">Original</option><option value="white">All white</option><option value="panel">On a white panel</option></select></label>
 </section>
 <section data-for="media">
-<p>Both are optional. They stay in this browser and go into exported PowerPoint files, not into saved setups.</p>
-<div class="item"><div><b>Music</b><small id="musicName">None</small></div><div class="actions"><button class="outline" id="chooseMusic">Choose</button><button class="link" id="clearMusic">Remove</button></div></div>
-<p>Starts with the nominees and continues while the winner appears. Not used when everyone is shown together first.</p>
-<div class="item"><div><b>Video behind the winner</b><small id="filmName">None</small></div><div class="actions"><button class="outline" id="chooseFilm">Choose</button><button class="link" id="clearFilm">Remove</button></div></div>
+<label class="check"><input type="checkbox" data-look="moving"> Moving background <small>With the standard navy background</small></label>
+<h3>Your own files</h3>
+<p>Optional. Music starts with each slide and repeats. Press → once to fade it and hold the slide, and again for the next one. The winner’s music also plays on the opening and closing slides. An award can have its own music under Awards.</p>
+<p>These files stay in this browser and go into exported PowerPoint files, but not into saved setups.</p>
+<div class="item" data-clip="music"><div><b>Music for the nominees</b><small></small></div><div class="actions"><button class="outline">Choose</button><button class="link">Remove</button></div></div>
+<div class="item" data-clip="winnerMusic"><div><b>Music for the winner</b><small></small></div><div class="actions"><button class="outline">Choose</button><button class="link">Remove</button></div></div>
+<div class="item" data-clip="film"><div><b>Video behind the winner</b><small></small></div><div class="actions"><button class="outline">Choose</button><button class="link">Remove</button></div></div>
 <label class="check"><input type="checkbox" data-look="filmRing"> The video already has a ring around the photo</label>
 </section>
 <section data-for="files">
@@ -172,7 +181,7 @@
 <input type="file" id="sheet" hidden accept=".xlsx,.xlsm,.csv"><input type="file" id="listSheet" hidden accept=".xlsx,.xlsm">
 <input type="file" id="setup" hidden accept=".json"><input type="file" id="photo" hidden accept="image/*"><input type="file" id="batch" hidden multiple accept="image/*">
 <input type="file" id="template" hidden accept=".pptx"><input type="file" id="backgroundFile" hidden accept="image/*"><input type="file" id="logoFile" hidden accept="image/*">
-<input type="file" id="musicFile" hidden accept=".mp3,.m4a,.wav"><input type="file" id="filmFile" hidden accept=".mp4,.mov,.m4v">
-<script src="office.js"></script><script src="theme.js"></script><script src="rules.js"></script><script src="model.js"></script><script src="look.js"></script><script src="scene.js"></script>
+<input type="file" id="clipFile" hidden>
+<script src="office.js"></script><script src="theme.js"></script><script src="rules.js"></script><script src="model.js"></script><script src="look.js"></script><script src="media.js"></script><script src="scene.js"></script>
 <script src="workbook.js"></script><script src="achievements.js"></script><script src="slides.js"></script><script src="show.js"></script><script src="editor.js"></script><script src="settings.js"></script>
 </body></html>

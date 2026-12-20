@@ -27,9 +27,7 @@ function fillSettings(){
   const words=model[group.dataset.title];group.querySelector('[type=checkbox]').checked=!!words;
   for(const field of group.querySelectorAll('[data-part]')){field.hidden=!words;setField(field,words?.[field.dataset.part])}
  }
- fillAwards();fillStyle();
- $('musicName').textContent=clips.music?.name||'None';$('clearMusic').hidden=!clips.music;
- $('filmName').textContent=clips.film?.name||'None';$('clearFilm').hidden=!clips.film
+ fillAwards();fillStyle()
 }
 
 // Event words, opening and closing slides
@@ -63,13 +61,13 @@ function fillAwards(){
   }
   return row
  }));
- const award=activeAward();$('awardForm').hidden=!award;$('matchAgain').hidden=!lastBook;
+ const award=activeAward();$('awardForm').hidden=!award;$('matchAgain').hidden=!lastBook;fillClips();
  if(!award)return;
  for(const field of awardFields){
   const value=award[field.dataset.award];
   if(field.type==='checkbox')field.checked=value;else setField(field,Array.isArray(value)?value.join(', '):String(value))
  }
- const shown={papers:award.select==='papers',ranked:isRanked(award),plain:!isRanked(award),group:award.reveal==='group',pages:award.pages};
+ const shown={papers:award.select==='papers',ranked:isRanked(award),plain:!isRanked(award),group:award.reveal==='group',pages:award.pages,music:award.music};
  for(const part of within('[data-when]'))part.hidden=!shown[part.dataset.when];
  within('[data-award=label]')[0].placeholder=award.title;within('[data-award=column]')[0].placeholder=award.title
 }
@@ -85,16 +83,18 @@ for(const field of awardFields)field.oninput=()=>{
 function addAward(award){model.awards.push(award);active=model.awards.length-1;settingsChanged(true);fillAwards();within('[data-award=title]')[0].focus()}
 $('addAward').onclick=()=>addAward(makeAward({title:'New award',label:''}));
 $('copyAward').onclick=()=>{
- const award=makeAward({...activeAward(),id:'',title:activeAward().title+' copy',label:''});
- for(const person of members(activeAward()))person.flags.push(award.id);
- addAward(award)
+ const from=activeAward(),award=makeAward({...from,id:'',title:from.title+' copy',label:''});
+ for(const person of members(from))person.flags.push(award.id);
+ addAward(award);
+ for(const kind of musicKinds){const clip=clips[clipKey(kind,from)];if(clip)changeClip(clipKey(kind,award),clip.file).catch(error)}
 };
 $('dropAward').onclick=()=>{
  const award=activeAward(),count=members(award).length;
  if(!confirm('Delete '+tabName(award)+(count?' and its '+plural(count,'nomination'):'')+'?'))return;
  model.awards.splice(active,1);
  for(const person of model.people){person.flags=person.flags.filter(id=>id!==award.id);person.removed=person.removed.filter(id=>id!==award.id);delete person.entries[award.id]}
- cleanChoices(model);active=Math.max(0,Math.min(active,model.awards.length-1));settingsChanged(true);fillAwards()
+ cleanChoices(model);active=Math.max(0,Math.min(active,model.awards.length-1));settingsChanged(true);fillAwards();
+ for(const kind of musicKinds)changeClip(clipKey(kind,award),null).catch(error)
 };
 $('matchAgain').onclick=()=>{settingsBox.close();reviewImport().catch(error)};
 
@@ -134,17 +134,30 @@ fileAction('chooseLogo','logoFile',async([file])=>{
 $('clearBackground').onclick=()=>{model.look.background='';lookChanged()};
 $('clearLogo').onclick=()=>{model.look.logo='';lookChanged()};
 
-// Music and video
-async function changeClip(kind,file){
+// Music and video. Each row stands for one file of the operator's own, for the whole event or for the selected award.
+const awardOf=row=>$('awardForm').contains(row)?activeAward():null;
+function fillClips(){
+ for(const row of within('[data-clip]')){
+  const kind=row.dataset.clip,award=awardOf(row),key=clipKey(kind,award),clip=clips[key],instead=musicKey(kind,award);
+  row.querySelector('small').textContent=clip?clip.name:kind==='film'?'Standard background':!instead?'None':
+   award&&!instead.includes(':')?'Event music: '+clips[instead].name:'Same as for the '+(kind==='music'?'winner':'nominees');
+  row.querySelector('.link').hidden=!clip
+ }
+}
+async function changeClip(key,file){
  if(file)message('Loading '+file.name+'…');
  try{
-  await setClip(kind,file);message('');
-  await store.set(kind,file?{name:file.name,blob:file}:null).catch(()=>message('This file is too large to keep. Choose it again after you close the page.',true))
- }finally{fillSettings();refresh();controls()}
+  await setClip(key,file);message('');
+  await store.set(key,file?{name:file.name,blob:file,saved:Date.now()}:null).catch(()=>message('This file is too large to keep. Choose it again after you close the page.',true))
+ }finally{fillSettings();refresh();render()}
 }
-fileAction('chooseMusic','musicFile',([file])=>changeClip('music',file));
-fileAction('chooseFilm','filmFile',([file])=>changeClip('film',file));
-$('clearMusic').onclick=()=>changeClip('music',null);$('clearFilm').onclick=()=>changeClip('film',null);
+let chosenClip='';
+for(const row of within('[data-clip]')){
+ const [choose,clear]=row.querySelectorAll('button'),kind=row.dataset.clip;
+ choose.onclick=()=>{chosenClip=clipKey(kind,awardOf(row));$('clipFile').accept=clipEndings[kind].map(ending=>'.'+ending).join(',');$('clipFile').value='';$('clipFile').click()};
+ clear.onclick=()=>changeClip(clipKey(kind,awardOf(row)),null).catch(error)
+}
+fileAction('','clipFile',([file])=>changeClip(chosenClip,file));
 
 // Files and starting over
 $('saveTemplate').onclick=()=>saveSetup(true);

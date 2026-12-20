@@ -49,6 +49,7 @@ const store={
   return new Promise((done,fail)=>{const request=action(db.transaction('session',mode).objectStore('session'));request.onsuccess=()=>done(request.result);request.onerror=()=>fail(request.error)})
  },
  get:key=>store.run('readonly',session=>session.get(key)),
+ keys:()=>store.run('readonly',session=>session.getAllKeys()),
  set:(key,value)=>store.run('readwrite',session=>value==null?session.delete(key):session.put(value,key))
 };
 async function writeSession(){
@@ -62,15 +63,38 @@ function remember(){
  clearTimeout(saveTimer);saveTimer=setTimeout(writeSession,300)
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveTimer)writeSession()});
+// Own music and video: three files for the event and two for each award. Bring back those of this event, and put the others away.
+const clipPlaces=()=>[...Object.keys(clipEndings).map(key=>({key})),...model.awards.flatMap(award=>musicKinds.map(kind=>({key:clipKey(kind,award),award})))];
+async function restoreClips(){
+ const keys=clipPlaces().map(place=>place.key);
+ for(const key of Object.keys(clips))if(!keys.includes(key))setClip(key,null);
+ await Promise.all(keys.filter(key=>!clips[key]).map(async key=>{
+  try{const kept=await store.get(key);if(kept)await setClip(key,new File([kept.blob],kept.name))}catch{}
+ }))
+}
+// The music of awards that are not on screen stays for a year, because their setup may be opened again.
+async function tidyStore(){
+ for(const key of await store.keys())if(key.includes(':')&&!model.awards.some(award=>key.endsWith(':'+award.id))){
+  const kept=await store.get(key);
+  if(Date.now()-kept.saved>400*864e5)await store.set(key,null)
+ }
+}
 
-async function useModel(next,{message:text='',keepAward=false}={}){
+async function useModel(next,{message:text='',files=null,keepAward=false}={}){
  pause();
  const last=activeAward()?.id;
  model=next;active=keepAward?Math.max(0,model.awards.findIndex(award=>award.id===last)):0;focusId='';photos.clear();
  try{await prepareArtwork()}
  catch{Object.assign(model.look,{background:'',logo:''});await prepareArtwork();text+=' A picture in this setup could not be opened.'}
- await Promise.all(model.people.map(person=>cachePhoto(person).catch(()=>{person.photo='';return cachePhoto(person)})));
- refresh(true);render();message(text)
+ await Promise.all([restoreClips(),...model.people.map(person=>cachePhoto(person).catch(()=>{person.photo='';return cachePhoto(person)}))]);
+ // A setup names its music and video but does not contain them, so another computer needs the files again.
+ const missing=new Map();
+ for(const {key,award} of clipPlaces()){
+  const name=words(files?.[key],120);
+  if(name&&clips[key]?.name!==name)missing.set(name,[...missing.get(name)||[],award?tabName(award):'whole event'])
+ }
+ if(missing.size)text+=' It does not contain music or video, so choose these files again in Settings: '+[...missing].map(([name,places])=>name+' ('+places.join(', ')+')').join(', ')+'.';
+ refresh(true);render();message(text,missing.size>0)
 }
 async function loadSample(){
  const file=new File([await (await kitFiles).bytes('sample.xlsx')],sampleName),event=sampleEvent();
@@ -89,7 +113,8 @@ function controls(){
  for(const id of ['play','present','seek','record','last','again','pair'])$(id).disabled=busy||!ready;
  for(const id of ['all','awards','full','winnersList'])$(id).disabled=busy||!count;
  $('nomOnly').disabled=busy||!listable;$('next').disabled=busy||model.awards.length<2;
- $('audio').hidden=!clips.music;$('motionRow').hidden=!clips.music&&!clips.film;
+ const extras=[hasMusic()&&'music',(clips.film||wanted().length)&&'moving backgrounds'].filter(Boolean);
+ $('audio').hidden=!hasMusic();$('motionRow').hidden=!extras.length;$('motionText').textContent='Include the '+extras.join(' and ');
  $('next').textContent=active===model.awards.length-1&&active>0?'First award →':'Next award →';
  const waiting=model.awards.filter(award=>!isReady(award)).map(tabName);
  $('exportHint').textContent=!count?'Choose a winner to create slides.':waiting.length?'Not ready, so left out: '+listed(waiting)+'.':'Every award is ready. Text, photos and animations can be edited in PowerPoint.';
@@ -112,8 +137,8 @@ function tabs(){
 function syncDisplay(){
  const options=activeAward()?displayFor(activeAward()):{};
  $('layoutMode').value=options.layout||'auto';$('orderMode').value=options.order||'roster';$('reshuffle').hidden=options.order!=='shuffle';
- $('rate').value=String(rate());$('walk').value=String(walk());$('lead').value=String(model.lead);
- $('walkHelp').textContent=(walk()?'Winners stay on screen for '+walk()+' seconds. ':'Winners stay on screen until you continue. In full screen, click or press → after the stage walk. ')+
+ $('rate').value=String(rate());$('walk').value=String(walk());$('lead').value=String(lead());
+ $('walkHelp').textContent=(lead()&&walk()?'Slides move on by themselves after the time you set. ':'In full screen, '+(reelSlides().some(slide=>slide.track)?'click or press → once to fade the music, and again for the next slide. ':'click or press → for the next slide. '))+
   'Layout and order apply to this award. Times and speed apply to every award.'
 }
 function changeDisplay(e){
@@ -123,7 +148,7 @@ function changeDisplay(e){
   const options=model.display[award.id]??={};
   options.layout=$('layoutMode').value;options.order=$('orderMode').value;
   if(options.order==='shuffle'&&(!options.seed||['reshuffle','orderMode'].includes(e.target.id)))options.seed=crypto.getRandomValues(new Uint32Array(1))[0];
-  model.rate=Number($('rate').value);model.walk=Number($('walk').value);model.lead=$('lead').value==='wait'?'wait':Number($('lead').value)
+  model.rate=Number($('rate').value);model.walk=Number($('walk').value);model.lead=Number($('lead').value)
  }
  refresh(true);syncDisplay();controls();remember()
 }
@@ -134,7 +159,8 @@ function render(){
  $('sampleNote').hidden=!model.sample;
  const box=$('warnings');box.hidden=!model.warnings.length;
  box.querySelector('summary').textContent='Review '+plural(model.warnings.length,'note')+' from the workbook';
- box.querySelector('ul').replaceChildren(...model.warnings.map(note=>make('li','',note)))
+ box.querySelector('ul').replaceChildren(...model.warnings.map(note=>make('li','',note)));
+ warmUp()
 }
 function goTo(i){
  if(busy||!model.awards.length)return;
@@ -238,7 +264,7 @@ function renderRanking(award,chosen){
   }
   const views=make('div','previewButtons'),winner=make('button','link','Preview'),roster=make('button','link','Roster');
   winner.setAttribute('aria-label','Preview '+person.name);winner.onclick=()=>viewWinner(person);
-  roster.setAttribute('aria-label','Show the nominees before '+person.name);roster.onclick=()=>{focusId=person.id;showDetails();showSlide(slideOf('winner',person)-1);toStage()};
+  roster.setAttribute('aria-label','Show the nominees before '+person.name);roster.onclick=()=>{focusId=person.id;showDetails();showSlide(reelSlides()[slideOf('winner',person)].from.index);toStage()};
   if(award.reveal!=='group')views.append(roster);
   views.append(winner);row.append(views);area.append(row)
  })
@@ -521,11 +547,12 @@ async function loadSetup(file){
  if(![1,2].includes(saved?.version)||!saved.model)throw Error('This is not a setup file saved by the slide maker.');
  const next=readModel(saved.model);
  if(!confirmReplace())return;
- lastBook=null;await useModel(next,{message:saved.template?'Template loaded. Import a workbook to add the nominees.':'Setup loaded with '+plural(next.people.length,'nominee')+'.'});remember()
+ lastBook=null;await useModel(next,{message:saved.template?'Template loaded. Import a workbook to add the nominees.':'Setup loaded with '+plural(next.people.length,'nominee')+'.',files:saved.files});remember()
 }
 function saveSetup(template=false){
  const values=template?{...model,people:[],picks:{},scores:{},byScore:{},warnings:[],filename:'',sample:false}:model;
- saveFile(new Blob([JSON.stringify({version:2,template,model:values})],{type:'application/json'}),fileName(template?'Template.json':'Setup.json'));
+ const files=Object.fromEntries(Object.entries(clips).map(([key,clip])=>[key,clip.name]));
+ saveFile(new Blob([JSON.stringify({version:2,template,files,model:values})],{type:'application/json'}),fileName(template?'Template.json':'Setup.json'));
  message(template?'Template saved. Load it next time, then import the new workbook.':'Setup saved with photos, evidence and selections. Keep this file private.')
 }
 fileAction('load','setup',([file])=>loadSetup(file));
@@ -533,23 +560,19 @@ $('save').onclick=()=>saveSetup();
 fileAction('photos','batch',matchPhotos);
 
 // Exports
-async function clipParts(){
- const result={film:null,music:null};
- if(!$('motion').checked)return result;
- if(clips.music)result.music={kind:clips.music.kind,bytes:new Uint8Array(await clips.music.file.arrayBuffer())};
- if(clips.film)result.film={kind:clips.film.kind,seconds:clips.film.seconds,ratio:clips.film.poster.width/clips.film.poster.height,poster:await canvasBytes(clips.film.poster,'image/jpeg',.9),bytes:new Uint8Array(await clips.film.file.arrayBuffer())};
- return result
-}
 async function exportDeck(kind,options={}){
  if(busy)return;
  pause();lock(true);
  try{
   const neutral=kind==='names',awards=kind==='one'?[activeAward()]:model.awards.filter(neutral?canList:isReady);
   message('Creating PowerPoint slides…');await new Promise(done=>setTimeout(done,30));
-  const slides=deckSlides(awards,neutral,kind==='all'),file=await createDeck({slides,neutral,...neutral?{}:await clipParts(),...options});
+  const slides=deckSlides(awards,neutral,kind==='all'),{media,missing}=$('motion').checked?await mediaFor(slides):{},file=await createDeck({slides,neutral,media,...options});
   const left=model.awards.filter(award=>!awards.includes(award)&&kind!=='one').map(tabName);
   saveFile(file,fileName((neutral?'Nominees':kind==='one'?tabName(awards[0]):kind==='deck'?'Full deck':'All awards')+'.pptx'));
-  message((neutral?plural(slides.length,'nominee slide')+' saved without any winner details.':plural(slides.length,'slide')+' ready.'+(kind==='deck'?' The awards start on slide '+(options.range.from+1)+'.':'')+(walk()?' Winners advance after '+walk()+' seconds.':' Click after each winner to continue.'))+(left.length?' Left out: '+listed(left)+'.':''))
+  message((neutral?plural(slides.length,'nominee slide')+' saved without any winner details.':plural(slides.length,'slide')+' ready.'+(kind==='deck'?' The awards start on slide '+(options.range.from+1)+'.':''))+
+   (slides.some(slide=>media?.has(mediaKey(trackOf(slide))))?' Press → once to fade the music, and again for the next slide.':'')+(left.length?' Left out: '+listed(left)+'.':'')+
+   (options.target?.timed===false&&slides.some(slide=>slide.hold)?' Your deck ignores slide timings. Tick Use Timings on the Slide Show tab in PowerPoint, or the automatic slides wait for a press.':'')+
+   (missing?' The moving background could not be loaded, so this file has a still one. Reload the page and save it again.':''),!!missing)
  }catch(problem){error(problem)}finally{lock(false)}
 }
 $('pair').onclick=()=>exportDeck('one');$('awards').onclick=()=>exportDeck('all');$('nomOnly').onclick=()=>exportDeck('names');
@@ -624,8 +647,7 @@ async function begin(){
  try{saved=await store.get('model')}catch{}
  if(saved)try{await useModel(readModel(saved));$('privacy').textContent='Restored from this browser.'}catch{saved=null}
  if(!saved)await loadSample();
- for(const kind of ['music','film'])try{const clip=await store.get(kind);if(clip)await setClip(kind,new File([clip.blob],clip.name))}catch{}
- refresh();render()
+ tidyStore().catch(()=>{})
 }
 document.addEventListener('DOMContentLoaded',()=>begin().then(()=>document.body.classList.remove('loading'),()=>{
  const note=document.getElementById('loading');
