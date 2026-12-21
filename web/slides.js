@@ -157,7 +157,7 @@ function findAwardSlides(slides,awards){
   if(/ (?:nominees|winner|achievements(?: \d+)?)$/i.test(name))return true;
   // A slide that lists several awards is an overview, not a reveal.
   const keys=lines.map(plainKey),named=new Set(keys.filter(key=>titles.has(key)));
-  return keys.some(key=>cues.includes(key))||named.size===1&&keys.length>1
+  return keys.some(key=>cues.includes(key)||/^the.{1,60}awardgoesto$/.test(key))||named.size===1&&keys.length>1
  });
  let best=null;
  for(let from=found.indexOf(true);from>=0;from=found.indexOf(true,from)){
@@ -166,6 +166,60 @@ function findAwardSlides(slides,awards){
   from=to+1
  }
  return best&&{...best,others:found.filter(Boolean).length-(best.to-best.from+1)}
+}
+
+// Reordering a deck. The slides are moved, not made again, so their music, animations and changes made in PowerPoint stay.
+// Each award's slides are named after it, as this tool names them, such as "Best Paper Award winner" or "Best Paper Award – 4 nominees".
+const slideTitle=name=>name.match(/^(.+?)(?:\s+[–-]\s+\d+)?\s+(?:nominees?|winner|achievements(?:\s+\d+)?)$/i)?.[1]||'';
+function awardBlocks(slides,awards){
+ const blocks=[];
+ slides.forEach(({name},i)=>{
+  const key=plainKey(slideTitle(name)),award=key&&awards.find(item=>plainKey(item.title)===key);
+  if(!award)return;
+  // A slide of its own between two slides of one award, such as a video, stays with that award.
+  const last=blocks.at(-1);
+  if(last?.award===award){last.to=i;return}
+  if(blocks.some(block=>block.award===award))throw Error('The slides of '+tabName(award)+' are in two places in this deck. Put them together in PowerPoint, then try again.');
+  blocks.push({award,from:i,to:i})
+ });
+ return blocks
+}
+// A note that sends the presenter on to an award, or to the end, follows the new order. Other notes stay as they are.
+const onwardNote=/^(.*\bpress Right Arrow (?:again )?)(?:to introduce the .+|for the next slide|for the closing slide|to end the show)\.?\s*$/i;
+async function reorderDeck(target,blocks,order){
+ const {deck,presentation,slides,file}=target,files=new Map(),list=one(presentation,'sldIdLst');
+ // The place of each award in the deck takes the next award of the new order. Slides between awards stay where they are.
+ const sequence=[],placeOf=new Map(),moved=order.map(award=>blocks.find(block=>block.award===award));
+ let slot=0;
+ for(let i=0;i<slides.length;i++){
+  const here=blocks.find(block=>block.from===i);
+  if(!here){sequence.push(slides[i]);continue}
+  const block=moved[slot++];
+  for(const slide of slides.slice(block.from,block.to+1)){sequence.push(slide);placeOf.set(slide,slides[here.from])}
+  i=here.to
+ }
+ for(const slide of sequence)list.append(slide.node);
+ // Sections list the slides too. A moved slide joins the section of the place it moves to.
+ const inSections=new Map(tags(presentation,'sldId').filter(node=>node.parentElement?.parentElement?.localName==='section').map(node=>[node.getAttribute('id'),node]));
+ const homes=sequence.map(slide=>inSections.get((placeOf.get(slide)||slide).node.getAttribute('id'))?.parentElement);
+ sequence.forEach((slide,i)=>{const node=inSections.get(slide.node.getAttribute('id'));if(node&&homes[i])homes[i].append(node)});
+ const starts=new Map(blocks.map(block=>[slides[block.from],block.award]));
+ const onward=next=>!next?'to end the show':starts.has(next)?'to introduce the '+starts.get(next).title+(/nominees?$/i.test(next.name)?' nominees':''):next.name==='Closing'?'for the closing slide':'for the next slide';
+ for(const [i,slide] of sequence.entries()){
+  const next=sequence[i+1];
+  if(slides[slides.indexOf(slide)+1]===next)continue;
+  const rels=deck.map.has(relFile(slide.key))?tags(await deck.xml(relFile(slide.key)),'Relationship'):[];
+  const notes=rels.find(rel=>/\/notesSlide$/.test(rel.getAttribute('Type'))),key=notes&&resolvePart(slide.key.replace(/\/[^/]+$/,''),notes.getAttribute('Target'));
+  if(!key||!deck.map.has(key))continue;
+  const doc=await deck.xml(key),text=p=>tags(p,'t').map(t=>t.textContent).join('');
+  const paragraph=tags(doc,'p').filter(p=>p.parentElement?.localName==='txBody').findLast(p=>onwardNote.test(text(p))),runs=paragraph?tags(paragraph,'r'):[];
+  if(!runs.length)continue;
+  one(runs[0],'t').textContent=text(paragraph).replace(onwardNote,(_,start)=>start+onward(next)+'.');
+  for(const run of runs.slice(1))run.remove();
+  files.set(key,encodeXml(doc))
+ }
+ files.set('ppt/presentation.xml',encodeXml(presentation));
+ return {file:makeZIP(files,{file,kept:deck.list}),notes:files.size-1}
 }
 
 // Speaker notes
@@ -178,7 +232,10 @@ const notesXml=lines=>{
 // What the presenter reads, in the order of the presses. A file with only the nominees names nobody.
 function notesFor(slide,next,{loud,neutral,last}){
  const {kind,award,winner,hold}=slide,fade=loud&&!hold;
- const intro={group:'The portraits and names appear automatically.'+(fade?' Press Right Arrow to fade the music and keep the nominees on screen.':''),
+ // A nominee slide of a ranked award names the place it leads to.
+ const placeAhead=item=>item?.kind==='group'&&item.winner&&announcesPlaces(item.award)?placeOf(item.winner,item.ordered,item.award,model):'',place=placeAhead(slide);
+ const intro={group:place?'The portraits and names appear, then the '+place+' announcement.'+(fade?' Press Right Arrow to fade the music and hold the slide.':''):
+   'The portraits and names appear automatically.'+(fade?' Press Right Arrow to fade the music and keep the nominees on screen.':''),
   winner:winner&&(loud?'The music rises as '+winner.name+' appears.'+(fade?' Press Right Arrow to fade it and hold this slide.':''):winner.name+' appears automatically.'),
   page:'',title:fade?'Press Right Arrow to fade the music. This slide stays on screen.':''}[kind];
  if(hold)return [intro,'The next slide follows by itself after '+Math.round(hold)+' seconds.'].filter(Boolean);
@@ -188,7 +245,7 @@ function notesFor(slide,next,{loud,neutral,last}){
   return person.name+(list.length?' ('+list.join(', ')+')':'')
  };
  const onward=!next?last:neutral?'for the next award':next.kind==='title'?'for the closing slide':next.kind==='page'?kind==='page'?'for more achievements':'for the achievements':
-  next.kind==='group'?next.award===award?'for the remaining nominees':'to introduce the '+next.award.title+' nominees':
+  next.kind==='group'?next.award===award?placeAhead(next)?'to introduce the '+placeAhead(next)+' award':'for the remaining nominees':'to introduce the '+next.award.title+' nominees':
   (next.from?'to zoom in on ':kind==='group'?'to reveal ':'to introduce ')+details(next.winner);
  return [intro,(kind==='winner'?'After the applause, press':'Press')+' Right Arrow '+(fade?'again ':'')+onward+'.'].filter(Boolean)
 }

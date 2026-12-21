@@ -19,6 +19,7 @@ const awardDefaults={
  caption:'Award recipient',   // Line above the name when there is no ranking
  places:'',                   // Own names for the places, separated by commas
  lastFirst:false,             // Build up to 1st place
+ announcePlaces:true,         // Each nominee slide of a ranked award names its place, "The second-place award goes to…"
  selectedOnly:false,          // Group slide shows the recipients, not every nominee
  only:[],                     // Programmes that can win. Empty means everyone
  column:'',                   // Workbook column that nominates people for this award
@@ -43,7 +44,7 @@ function sampleEvent(){
    {id:'leadership',label:'Leadership',title:'Postgraduate Leadership and Departmental Services Award',column:'Leadership & Service',
     select:'several',reveal:'group',selectedOnly:true,caption:'Departmental service'},
    {id:'innovation',label:'Innovation',title:'Research Innovation and Translation Award',column:'Innovation & Translation',
-    select:'places',reveal:'group'},
+    select:'places'},
    {id:'impact',label:'High Impact',title:'High Impact Research Excellence Award',column:'High Impact Paper',select:'papers'},
    {id:'masters',label:'Masters',title:'Postgraduate Research Excellence Award (Masters)',column:'Research Excellence',
     only:['MSc'],pages:true,pagesTitle:'Research achievements'},
@@ -129,9 +130,18 @@ function ordinal(rank){
  const n=rank%100;
  return rank+(n>=11&&n<=13?'th':['th','st','nd','rd'][rank%10]||'th')
 }
-function placeName(rank,award){
- const names=String(award.places||'').split(/[,;\n]/).map(name=>name.trim());
- return names[rank-1]||ordinal(rank)+' place'
+const ownPlaces=award=>String(award.places||'').split(/[,;\n]/).map(name=>name.trim());
+const placeName=(rank,award)=>ownPlaces(award)[rank-1]||ordinal(rank)+' place';
+// The announcement before each place, as in "The joint second-place award goes to…". Own names stay as they are, "The Silver award goes to…".
+const placeWords='first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth'.split(' ');
+const announcesPlaces=award=>isRanked(award)&&award.reveal!=='group'&&award.announcePlaces;
+function placeOf(person,ordered,award,state){
+ const {rank,joint}=standing(person,ordered,award,state);
+ return (joint?'joint ':'')+(ownPlaces(award)[rank-1]||(placeWords[rank-1]||ordinal(rank))+'-place')
+}
+function announcement(award,winner,ordered,state){
+ if(!winner)return '';
+ return announcesPlaces(award)?'The '+placeOf(winner,ordered,award,state)+' award goes to…':state.cue
 }
 const medals=['','#FFD470','#DBE9F5','#F2AD79'];
 function placement(person,ordered,award,state){

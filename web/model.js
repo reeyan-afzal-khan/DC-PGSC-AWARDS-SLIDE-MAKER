@@ -146,7 +146,7 @@ function slidesFor(award,neutral=false){
  let group=null;   // The nominee slide shown last
  for(const {people,winner,showGroup} of roundsFor(audience(award,neutral),revealOrder(ordered,award),award)){
   if(showGroup&&people.length){
-   group={kind:'group',award,people,winner:together?null:winner};
+   group={kind:'group',award,people,winner:together?null:winner,ordered};
    slides.push(group)
   }
   if(!winner)continue;

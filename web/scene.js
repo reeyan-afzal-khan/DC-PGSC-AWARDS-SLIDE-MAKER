@@ -84,10 +84,10 @@ const stagePhoto=[984,350,340];
 const ringSide=d=>d*24/17;
 
 function groupScene(slide){
- const {award,people,winner}=slide,n=people.length,style=displayFor(award).layout,rows=rowsFor(n,style),boxes=layout(n,style),items=brandItems();
+ const {award,people,winner,ordered}=slide,n=people.length,style=displayFor(award).layout,rows=rowsFor(n,style),boxes=layout(n,style),items=brandItems();
  const captions=people.map((person,i)=>captionFor(person.name,boxes[i],rows,n)),roleHeight=rows===3?20:26;
- // The announcement stands below the photos. Where they leave no room, it replaces the second heading.
- const announces=!!winner&&!!model.cue.trim(),below=rows===1?630:664,crowded=Math.max(0,...captions.map(caption=>caption.below+roleHeight))>below+6;
+ // The announcement stands below the photos. Where they leave no room, it replaces the second heading. A ranked award names the place.
+ const cue=announcement(award,winner,ordered||[],model).trim(),announces=!!cue,below=rows===1?630:664,crowded=Math.max(0,...captions.map(caption=>caption.below+roleHeight))>below+6;
  const [first,second]=award.note?[107,150]:rows===1&&!announces?[142,191]:[110,159];
  const step=staggerFor(n),last=.51+step*Math.max(0,n-1),heading=[280,second-23,720,46];
  items.push(textItem('Category',award.title,[30,first-29,1220,58],fitted(award.title,1200,44),{in:[0,.8]}));
@@ -103,7 +103,7 @@ function groupScene(slide){
   if(role)items.push(textItem('Programme'+number,role,[x-w/2,caption.below,w,roleHeight],fitted(role,w,[0,18.7,16.7,14][rows],small),{...small,in:[start+.35,.57]}))
  });
  if(!n)items.push(textItem('Hint','Add nominees to preview the reveal',[180,350,920,50],29,{sans:true,color:soft}));
- if(announces)items.push(textItem('Announcement',model.cue,crowded?heading:[60,below,1160,46],fitted(model.cue,crowded?700:1120,29.4),{in:[last+.81,.61],swapped:crowded}));
+ if(announces)items.push(textItem('Announcement',cue,crowded?heading:[60,below,1160,46],fitted(cue,crowded?700:1120,29.4),{in:[last+.81,.61],swapped:crowded}));
  return {name:award.title+' nominees',back:'sky',items,transition:{seconds:.32},rest:last+(announces?1.42:.98),ready:.6}
 }
 function winnerScene(slide){

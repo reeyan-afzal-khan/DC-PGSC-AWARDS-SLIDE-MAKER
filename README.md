@@ -13,7 +13,7 @@ Animated nominee and winner slides for award ceremonies, made from an Excel list
 ## Make an event
 
 1. Open the slide maker and select **Play all** to watch the made-up sample event.
-2. Select **Start a new event**. Set its name, awards and style in **Settings**. An award can have one winner, several recipients, ranked places, or a ranking by journal impact factor.
+2. Select **Start a new event**. Set its name, awards and style in **Settings**. An award can have one winner, several recipients, ranked places, or a ranking by journal impact factor. A ranked award names each place on its nominee slide, such as “The second-place award goes to…”, and leaves earlier recipients out of the next lineup.
 3. Download the **Blank workbook** from **Settings > Files**, fill it in, then select **Import Excel**.
 4. Drop the photos on the page. They are matched by file name, such as `Jane Smith.jpg`.
 5. Choose the winners and check the wording of each slide.
@@ -47,6 +47,7 @@ No music is included. Add your own in **Settings > Music and video**: one track 
 
 - **Save all awards** makes a full deck with the same animations and moving backgrounds, your own music if you added any, and speaker notes for the operator. **Nominees only** leaves out every winner.
 - **Add to an existing deck** replaces the award slides in your own presentation and keeps all other slides.
+- **Put the awards of a saved deck in a new order** moves each award's slides as they are, with their music, animations and any changes made in PowerPoint. Slides between awards stay in place, and notes that name the next award follow the new order. It is also in **Settings > Awards**.
 - The moving portrait needs PowerPoint 2019 or Microsoft 365. Older versions show a fade.
 
 ## Sample deck

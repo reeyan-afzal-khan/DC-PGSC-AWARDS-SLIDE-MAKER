@@ -230,7 +230,7 @@ function renderRanking(award,chosen){
   mode.add(new Option('Manual order','manual'));mode.add(new Option('Highest score first','score'));mode.value=scored?'score':'manual';
   mode.onchange=()=>{model.byScore[award.id]=mode.value==='score';chosenChanged()};label.append(mode);heading.append(label)
  }
- const first=award.lastFirst&&isRanked(award)?' 1st place is announced last.':'';
+ const first=(award.lastFirst&&isRanked(award)?' 1st place is announced last.':'')+(announcesPlaces(award)?' Each nominee slide names the place that follows.':'');
  area.append(heading,make('p','',(papers?'Highest factor first. Equal factors share a place.':scored?'Equal scores share a place. Recipients without a score come last. Scores never appear on the slides.':places?'Choose a place or use the arrows. The group slide keeps its own order.':'Use the arrows to set the order.')+first));
  if(!chosen.length)area.append(make('p','empty',papers?'No nominee has a qualifying paper yet.':'Select recipients to build the order.'));
  chosen.forEach((person,i)=>{
@@ -612,6 +612,57 @@ $('deckForm').onsubmit=e=>{
 };
 $('cancelDeck').onclick=()=>{$('deck').close();deckFile=null};
 fileAction('full','template',([file])=>chooseDeck(file));
+
+// Reordering a saved deck. Its slides move as they are, so nothing needs a winner here.
+let orderDeck=null;
+async function chooseOrder(file){
+ if(busy)return;
+ if(settingsBox.open)settingsBox.close();
+ pause();message('Reading '+file.name+'…');lock(true);
+ let target;
+ try{target=await openDeck(file)}finally{lock(false)}
+ message('');
+ const blocks=awardBlocks(target.slides,model.awards);
+ if(blocks.length<2)throw Error(blocks.length?'Only the '+tabName(blocks[0].award)+' slides were found in '+file.name+', so there is nothing to reorder.':
+  'No slides for these awards were found in '+file.name+'. Their names must begin with the award titles, as in decks saved by this slide maker.');
+ orderDeck={target,blocks,order:model.awards.filter(award=>blocks.some(block=>block.award===award))};
+ $('orderText').textContent=file.name+' has slides for '+plural(blocks.length,'award')+'. They are listed in the order set under Settings > Awards. Use the arrows to change it.';
+ drawOrder();$('order').showModal()
+}
+function drawOrder(moved=null,step=0){
+ const {blocks,order}=orderDeck;
+ $('orderList').replaceChildren(...order.map((award,i)=>{
+  const {from,to}=blocks.find(block=>block.award===award),row=make('li','awardRow'),name=make('div','',tabName(award));
+  name.append(make('small','',from===to?'Now slide '+(from+1):'Now slides '+(from+1)+'–'+(to+1)));row.append(name);
+  for(const change of [-1,1]){
+   const move=make('button','move',change<0?'↑':'↓');move.type='button';move.disabled=!order[i+change];
+   move.title='Move '+tabName(award)+(change<0?' earlier':' later');move.setAttribute('aria-label',move.title);move.dataset.step=change;
+   move.onclick=()=>{[order[i],order[i+change]]=[order[i+change],order[i]];drawOrder(award,change)};row.append(move)
+  }
+  return row
+ }));
+ if(moved){const row=$('orderList').children[order.indexOf(moved)];(row.querySelector('[data-step="'+step+'"]:enabled')||row.querySelector('button:enabled')).focus()}
+ const same=order.every((award,i)=>blocks[i].award===award);
+ $('orderSame').hidden=!same;$('orderSave').disabled=same
+}
+$('orderForm').onsubmit=async e=>{
+ e.preventDefault();
+ const {target,blocks,order}=orderDeck;$('order').close();orderDeck=null;
+ if($('orderModel').checked){
+  // The awards in the deck change places among themselves. Any others keep theirs.
+  const current=activeAward(),places=model.awards.flatMap((award,i)=>order.includes(award)?[i]:[]);
+  places.forEach((at,k)=>{model.awards[at]=order[k]});active=model.awards.indexOf(current);refresh(true);render();remember()
+ }
+ pause();lock(true);message('Reordering '+target.file.name+'…');
+ try{
+  const {file,notes}=await reorderDeck(target,blocks,order);
+  saveFile(file,fileName('Reordered deck.pptx'));
+  message('The awards in this copy now run in this order: '+listed(order.map(tabName))+'.'+(notes?' '+plural(notes,'speaker note')+' now name the next award.':'')+' Check any slide that lists the awards, such as an overview.')
+ }catch(problem){error(problem)}finally{lock(false)}
+};
+$('cancelOrder').onclick=()=>{$('order').close();orderDeck=null};
+fileAction('reorderDeck','orderFile',([file])=>chooseOrder(file));
+$('reorderSaved').onclick=()=>{$('orderFile').value='';$('orderFile').click()};
 
 // Dropping files anywhere on the page
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()});

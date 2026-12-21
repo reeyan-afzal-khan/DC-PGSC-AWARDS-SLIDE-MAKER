@@ -67,7 +67,7 @@
 <button id="nomOnly" class="outline">Nominees only</button><button id="full" class="outline">Add to an existing deck</button><button id="awards" class="dark">Save all awards</button></div></div>
 <p id="exportHint"></p>
 <label id="motionRow" hidden><input type="checkbox" id="motion" checked> <span id="motionText"></span></label>
-<button id="winnersList" class="link">Download the winners list for certificates (.csv)</button>
+<div class="exportLinks"><button id="winnersList" class="link">Download the winners list for certificates (.csv)</button><button id="reorderDeck" class="link">Put the awards of a saved deck in a new order</button></div>
 </section>
 <footer><span id="privacy">All files stay on this computer.</span></footer>
 </main>
@@ -95,14 +95,14 @@
 <section data-for="event">
 <label>Event label<input data-model="event" maxlength="40" placeholder="Staff Awards 2027"><small>Top right of every slide</small></label>
 <label>Department or organisation<input data-model="organisation" maxlength="80"><small>Beside the winner’s programme or role</small></label>
-<label>Announcement<input data-model="cue" maxlength="60"><small>Shown just before each winner</small></label>
+<label>Announcement<input data-model="cue" maxlength="60"><small>Shown just before each winner. A ranked award can name the place instead, under Awards.</small></label>
 <fieldset class="titles" data-title="opening"><label class="check"><input type="checkbox"> Opening slide</label><input data-part="title" maxlength="80" placeholder="Title" aria-label="Opening, title"><input data-part="text" maxlength="160" placeholder="Line below the title" aria-label="Opening, line below"><input data-part="small" maxlength="80" placeholder="Small line at the bottom" aria-label="Opening, small line"></fieldset>
 <fieldset class="titles" data-title="closing"><label class="check"><input type="checkbox"> Closing slide</label><input data-part="title" maxlength="80" placeholder="Title" aria-label="Closing, title"><input data-part="text" maxlength="160" placeholder="Line below the title" aria-label="Closing, line below"><input data-part="small" maxlength="80" placeholder="Small line at the bottom" aria-label="Closing, small line"></fieldset>
 </section>
 <section data-for="awards">
 <p>Awards are presented in this order. Select one to change it.</p>
 <div id="awardList"></div>
-<div class="actions"><button class="outline" id="addAward">+ Add award</button><button class="link" id="matchAgain" hidden>Match the workbook again</button></div>
+<div class="actions"><button class="outline" id="addAward">+ Add award</button><button class="link" id="matchAgain" hidden>Match the workbook again</button><button class="link" id="reorderSaved">Reorder a saved deck</button></div>
 <div id="awardForm">
 <label>Award title<input data-award="title" maxlength="120"><small>As it should appear on the slides</small></label>
 <div class="pairs"><label>Short name<input data-award="label" maxlength="30"><small>For its tab</small></label>
@@ -112,6 +112,7 @@
 <div class="pairs" data-when="papers"><label>Journal indexing<select data-award="index"><option value="q1">Web of Science Q1 only</option><option value="wos">Any Web of Science journal</option><option value="any">Any journal</option></select></label>
 <label>Impact factor<span class="joined"><select data-award="strict" aria-label="Comparison"><option value="true">above</option><option value="false">at least</option></select><input data-award="minimum" type="number" min="0" step="0.1" aria-label="Minimum impact factor"></span></label></div>
 <label class="check" data-when="ranked"><input type="checkbox" data-award="lastFirst"> Build up to 1st place</label>
+<label class="check" data-when="lineups"><input type="checkbox" data-award="announcePlaces"> Name the place on each nominee slide <small>“The second-place award goes to…”</small></label>
 <label class="check" data-when="group"><input type="checkbox" data-award="selectedOnly"> Show only the recipients on the group slide</label>
 <label class="check"><input type="checkbox" data-award="pages"> Add achievement slides after the winner</label>
 <label data-when="pages">Title of the achievement slides<input data-award="pagesTitle" maxlength="60"></label>
@@ -178,9 +179,19 @@
 <div class="formEnd"><button type="button" class="link" id="cancelDeck">Cancel</button><button class="dark" type="submit">Create the new deck</button></div>
 </form></dialog>
 
+<dialog id="order"><form method="dialog" id="orderForm">
+<div class="heading"><h2>Reorder a deck</h2></div>
+<p id="orderText"></p>
+<ol id="orderList"></ol>
+<p id="orderSame" role="status">This is the order they have in the file.</p>
+<label class="check"><input type="checkbox" id="orderModel" checked> Present the awards in this order here too</label>
+<p>Each award moves with its own slides, music, animations and notes. Slides between awards stay where they are. Winners and wording come from the file. For changes made here, use Add to an existing deck.</p>
+<div class="formEnd"><button type="button" class="link" id="cancelOrder">Cancel</button><button class="dark" type="submit" id="orderSave">Create the reordered deck</button></div>
+</form></dialog>
+
 <input type="file" id="sheet" hidden accept=".xlsx,.xlsm,.csv"><input type="file" id="listSheet" hidden accept=".xlsx,.xlsm">
 <input type="file" id="setup" hidden accept=".json"><input type="file" id="photo" hidden accept="image/*"><input type="file" id="batch" hidden multiple accept="image/*">
-<input type="file" id="template" hidden accept=".pptx"><input type="file" id="backgroundFile" hidden accept="image/*"><input type="file" id="logoFile" hidden accept="image/*">
+<input type="file" id="template" hidden accept=".pptx"><input type="file" id="orderFile" hidden accept=".pptx"><input type="file" id="backgroundFile" hidden accept="image/*"><input type="file" id="logoFile" hidden accept="image/*">
 <input type="file" id="clipFile" hidden>
 <script src="office.js"></script><script src="theme.js"></script><script src="rules.js"></script><script src="model.js"></script><script src="look.js"></script><script src="media.js"></script><script src="scene.js"></script>
 <script src="workbook.js"></script><script src="achievements.js"></script><script src="slides.js"></script><script src="show.js"></script><script src="editor.js"></script><script src="settings.js"></script>
