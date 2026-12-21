@@ -6,7 +6,7 @@ Animated nominee and winner slides for award ceremonies, made from an Excel list
 
 **[Open the slide maker →](https://reeyan-afzal-khan.github.io/DC-PGSC-AWARDS-SLIDE-MAKER/)**
 
-[Make an event](#make-an-event) · [Workbook](#workbook) · [Present](#present) · [PowerPoint](#powerpoint) · [Sample deck](#sample-deck) · [Sample files](assets) · [Event videos and anthem](https://1drv.ms/f/c/50d3c3325ed2b7f3/IgDzt9JeMsPTIIBQWxUAAAAAATVSCPRUczTA4mBaxiXJsQs?e=xnGBNF)
+[Make an event](#make-an-event) · [Lucky draw](#lucky-draw) · [Workbook](#workbook) · [Present](#present) · [PowerPoint](#powerpoint) · [Sample deck](#sample-deck) · [Sample files](assets) · [Event videos and anthem](https://1drv.ms/f/c/50d3c3325ed2b7f3/IgDzt9JeMsPTIIBQWxUAAAAAATVSCPRUczTA4mBaxiXJsQs?e=xnGBNF)
 
 <br clear="left" />
 
@@ -19,6 +19,41 @@ Animated nominee and winner slides for award ceremonies, made from an Excel list
 5. Choose the winners and check the wording of each slide.
 
 Nothing is uploaded: your event stays in your browser. **Save setup** makes a copy for another computer, and **Settings > Files > Template** keeps the awards and style for next year. Take your own music and video files along, because a setup only lists their names.
+
+## Lucky draw
+
+Open **Lucky draw** in the top bar. The 12 sample names let you rehearse immediately. Select **Participants** to expand or collapse the list and winner history. The panel starts closed, with counts visible on the button. Your first import replaces the sample and its practice results. The draw has its own list, separate from the awards, nominations and saved setups.
+
+### Import a participant list
+
+1. Select **Download draw template (.xlsx)** or use your own Excel or CSV file. Include one row per person. Use a full name for display and, if possible, a consistent email address or personal ID.
+2. Select **Import Excel** or drop the file on the Lucky draw tab. Check the worksheet, headings and columns in the preview.
+3. Check the eligible count and select **Use this list**. Reimporting replaces the list and keeps previous winners excluded.
+
+People with the same name can win separately when identified by different IDs. Without an ID, matching names count as one person. Matching ignores case and extra spaces. Rows missing the selected name or ID are skipped. Keep the same identifier throughout the draw. The response number assigned by Forms changes with each submission, so it cannot identify repeat entrants.
+
+### Load Microsoft Forms responses
+
+Select **Microsoft Forms**. Paste a Forms link or the Excel link from **Share → Copy link** in OneDrive or SharePoint. If you already have the workbook open, skip the link. Keep the workbook private. The link opens Microsoft with your existing permissions. It does not give the draw permission to read the workbook directly. Excel sharing links are discarded when you close the dialog.
+
+**Import once** works without a synced file. Copy the cells from Excel, including the headings, and paste them into **Paste cells here**. Select **Preview rows**. For an attendance table, copying just **Full Name** and **Metric ID** is enough. You can also use **Choose Excel file** for a downloaded copy. To update the list, paste the latest table or reimport it using the same identifier.
+
+**Live updates** use the [Microsoft Forms results workbook](https://support.microsoft.com/en-us/forms/check-and-share-your-form-results).
+
+1. Open the app directly in desktop Edge or Chrome over HTTPS. Select **Open workbook in Excel** for a shared workbook. With a Forms link, select **Open the form** as an editor, then **Responses → Open results in Excel**. Keep Excel open while collecting responses.
+2. Sync that workbook to the event computer with OneDrive. For a group form, sync its SharePoint folder. A downloaded copy is a snapshot.
+3. Select **Choose synced workbook** and grant read access to the file for this form. Verify the file and columns, then select **Start live updates**. If the form is anonymous, use your own required name and ID questions. A workbook with only column headings can wait for its first response.
+4. Submit a test response before the event. Check that it appears in Excel and in **Remaining**. While the draw is visible the app checks the local file every 10 seconds. **Check now** and each spin reread it immediately. Microsoft and OneDrive can take longer to sync.
+
+If access expires, use **Check now** to grant access again or reconnect under **Microsoft Forms**. If live sync is unavailable, export the latest responses and use **Import Excel**.
+
+### Run the draw
+
+Choose **Full screen** to hide the setup and lists. Click **Spin the wheel** or press Space or Enter in full screen. Esc exits. Each eligible person has the same chance. The browser selects one person with Web Crypto before the animation and saves the result immediately, even if the page reloads during a spin. New arrivals join on the next spin. For large groups the wheel shows ranges of entry numbers.
+
+Use one browser on one event computer. **Winners** shows results in order. **Download winners** saves a CSV with names, selected IDs or emails and draw times. Keep it private. **Reset draw** makes everyone eligible again. **Clear list** also removes the local list and connection. Neither action changes the source workbook.
+
+Run the draw tests with `node --test tests/draw.test.cjs` using Node.js 22 or newer.
 
 ## Workbook
 

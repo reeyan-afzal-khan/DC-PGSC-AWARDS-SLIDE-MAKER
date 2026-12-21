@@ -159,14 +159,14 @@ function present(all){
  full.catch(()=>{pause();message('The browser blocked full screen. Open this page directly in Edge or Chrome.',true)})
 }
 document.addEventListener('fullscreenchange',()=>{
- if(document.fullscreenElement)return;
+ if(document.fullscreenElement||$('awardEditor').hidden)return;
  awake?.release();awake=null;dark=false;
  const title=!!chapter;pause();allPlaying=false;
  if(title)refresh(true);else draw();
  render()
 });
 document.addEventListener('keydown',e=>{
- if(!document.fullscreenElement||recording||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(document.fullscreenElement!==stage||recording||e.ctrlKey||e.altKey||e.metaKey)return;
  const action={' ':toggle,Enter:advance,ArrowRight:advance,ArrowDown:advance,PageDown:advance,ArrowLeft:goBack,ArrowUp:goBack,PageUp:goBack,Backspace:goBack,b:blackout,B:blackout,'.':blackout}[e.key];
  if(!action)return;
  e.preventDefault();

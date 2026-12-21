@@ -4,15 +4,21 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src blob: data:;media-src blob:;style-src 'self' 'unsafe-inline' file:;script-src 'self' file:;base-uri 'none';object-src 'none';form-action 'none'">
 <title>Award Slide Maker</title><link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="event.css">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="event.css"><link rel="stylesheet" href="lucky.css">
 </head>
 <body class="loading">
 <div id="loading" role="status">Loading the slide maker…<small>Still waiting? Check your connection, then reload the page.</small></div>
 <header><div class="wrap bar">
 <div class="brand">Award Slide Maker</div>
-<div class="actions"><button id="openSettings">Settings</button><button id="load">Load setup</button><button id="save">Save setup</button><button id="upload" class="gold">Import Excel</button></div>
+<div class="workspaces" role="group" aria-label="Workspace">
+<button id="awardsTab" aria-pressed="true" aria-controls="awardEditor"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v4m-4 0h8M7 9h10m-10 4h6"/></svg>Award slides</button>
+<button id="drawTab" aria-pressed="false" aria-controls="luckyDraw"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/><path d="M12 2v8m0 4v8M3.34 7l6.93 4m3.46 2 6.93 4M3.34 17l6.93-4m3.46-2 6.93-4"/></svg>Lucky draw</button>
+</div>
+<div class="actions" id="awardActions"><button id="openSettings">Settings</button><button id="load">Load setup</button><button id="save">Save setup</button><button id="upload" class="gold">Import Excel</button></div>
+<div class="actions" id="drawActions" hidden><button id="drawReset">Reset draw</button><button class="gold" id="drawFull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>Full screen</button></div>
 </div></header>
 <main class="wrap">
+<div id="awardEditor">
 <div class="topline"><div><h1 id="eventName">Award reveals</h1><p id="summary" role="status"></p></div>
 <div class="actions"><button id="last" class="outline">Show winner</button><button id="all" class="dark">Play all</button></div></div>
 <div id="sampleNote" hidden><span>This is a sample event with made-up nominees. Try it out, then bring in your own.</span><span class="actions"><button id="ownBook" class="outline">Import my workbook</button><button id="newEvent" class="outline">Start a new event</button></span></div>
@@ -70,7 +76,87 @@
 <div class="exportLinks"><button id="winnersList" class="link">Download the winners list for certificates (.csv)</button><button id="reorderDeck" class="link">Put the awards of a saved deck in a new order</button></div>
 </section>
 <footer><span id="privacy">All files stay on this computer.</span></footer>
+</div>
+
+<section id="luckyDraw" hidden aria-labelledby="drawTitle">
+<div class="topline">
+<div><h1 id="drawTitle">Lucky draw</h1><p>Everyone has an equal chance. Each person can win once.</p></div>
+<div class="actions">
+<button id="drawForms" class="outline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Microsoft Forms</button>
+<button id="drawImport" class="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>Import Excel</button>
+<input type="file" id="drawFile" hidden accept=".xlsx,.xlsm,.csv">
+<button id="drawToggle" class="outline" aria-expanded="false" aria-controls="drawPanel">
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a5 5 0 0 1 4 5V20"/></svg>Participants
+<span id="drawStats"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+</button>
+</div></div>
+<p id="drawNotice" role="alert" hidden></p>
+<div class="drawLayout">
+<section id="drawStage" aria-label="Lucky draw wheel">
+<button id="drawExit" hidden>Exit full screen</button>
+<div class="wheelFrame">
+<canvas id="drawWheel" width="1600" height="1600" aria-label="Prize wheel"></canvas>
+<svg class="pointer" viewBox="0 0 64 56" aria-hidden="true"><path d="M3 28 51 3Q60 0 60 11V45Q60 56 51 53Z" fill="#edbd61" stroke="#fff1be" stroke-width="3"/><path d="M6 28H58V11Q59 4 51 5Z" fill="#ffe7ab"/><circle cx="45" cy="28" r="6" fill="#17394e" stroke="#fff2cc" stroke-width="2"/></svg>
+</div>
+<div class="drawResult">
+<div id="drawLabel"></div>
+<div id="drawMessage" aria-live="polite" aria-atomic="true"><div id="drawHeadline"></div><div id="drawCount"></div></div>
+<button class="gold" id="drawSpin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 1 0-2.3 7M21 4v7h-7"/></svg><span>Spin the wheel</span></button>
+<p id="stageNote"></p>
+</div>
+</section>
+<aside class="drawPanel" id="drawPanel" aria-label="Draw participants and winners" hidden>
+<div class="drawSource"><h2>Participants</h2><span id="sourceType"></span></div>
+<p id="sourceDetail"></p>
+<div id="liveStatus" hidden><span id="syncNote" role="status"></span><button class="link" id="drawSync">Check now</button></div>
+<div class="drawViews" role="group" aria-label="Show list">
+<button id="showEligible" aria-pressed="true">Remaining <span></span></button>
+<button id="showWinners" aria-pressed="false">Winners <span></span></button>
+</div>
+<ol id="drawList"></ol>
+<div class="drawTools"><button class="link" id="drawDownload" title="CSV includes names, selected identifiers and draw times">Download winners</button><button class="link" id="drawClear">Clear list</button></div>
+</aside>
+</div>
+<footer><span id="drawPrivacy">Draws are saved separately from nominations in this browser.</span><button class="link" id="drawTemplate">Download draw template (.xlsx)</button></footer>
+</section>
 </main>
+
+<dialog id="formsBox" class="drawDialog" aria-labelledby="formsTitle">
+<div class="heading"><h2 id="formsTitle">Microsoft Forms responses</h2><button class="link" id="formsClose">Close</button></div>
+<label>Forms or Excel share link <span>(optional)</span><input id="formsLink" type="text" inputmode="url" placeholder="Paste a Forms, SharePoint or OneDrive link" autocomplete="off" spellcheck="false" aria-describedby="formsHint formsError"></label>
+<p id="formsHint"><a id="formsOpen" target="_blank" rel="noopener noreferrer" hidden></a> <span id="formsGuide"></span></p>
+<p id="formsError" class="drawError" role="alert"></p>
+<section id="formsLive">
+<h3>Live updates</h3>
+<p id="formsHelp"></p>
+<div class="actions"><button id="formsConnect" class="dark">Choose synced workbook</button><button id="formsChange" class="link" hidden>Choose another file</button></div>
+</section>
+<section id="formsOnce">
+<h3>Import once</h3>
+<p>Copy the response table from Excel, including its headings. Paste again whenever you want to update the draw.</p>
+<textarea id="formsPaste" rows="2" aria-label="Paste Excel cells" placeholder="Paste cells here" spellcheck="false" autocomplete="off"></textarea>
+<p id="formsPasteError" class="drawError" role="alert"></p>
+<div class="actions"><button id="formsPreview" class="dark" hidden>Preview rows</button><button id="formsUpload" class="outline">Choose Excel file</button></div>
+<input type="file" id="formsFile" hidden accept=".xlsx,.xlsm,.csv">
+</section>
+</dialog>
+<dialog id="drawMatch" class="drawDialog" aria-labelledby="drawMatchTitle">
+<div class="heading"><h2 id="drawMatchTitle">Check participants</h2><button class="link" id="drawCancel">Cancel</button></div>
+<p id="drawFilename"></p>
+<label>Worksheet<select id="drawSheet"></select></label>
+<label>Column headings<select id="drawHeaders"></select></label>
+<label>Display name<select id="drawName"></select></label>
+<label>Identify people by<select id="drawId"></select></label>
+<p>Use an email or a personal ID for people with the same name. Avoid the Forms response ID because each submission gets a new one.</p>
+<div class="drawPreview"><b id="drawTotals"></b><p id="drawPreviewNames"></p><p id="drawSkipped"></p></div>
+<p id="drawKeep"></p>
+<p class="drawError" id="drawMatchError" role="alert"></p>
+<div class="formEnd"><button id="drawApply" class="dark">Use this list</button></div>
+</dialog>
+<dialog id="drawConfirm" class="drawDialog" aria-labelledby="drawQuestion">
+<h2 id="drawQuestion"></h2><p id="drawExplain"></p>
+<div class="formEnd"><button id="drawBack" class="link" autofocus>Cancel</button><button id="drawProceed" class="dark"></button></div>
+</dialog>
 
 <dialog id="edit"><form id="form" method="dialog">
 <div class="heading"><h2 id="modalTitle">Add nominee</h2><button class="link" type="button" id="cancel">Close</button></div>
@@ -195,4 +281,5 @@
 <input type="file" id="clipFile" hidden>
 <script src="office.js"></script><script src="theme.js"></script><script src="rules.js"></script><script src="model.js"></script><script src="look.js"></script><script src="media.js"></script><script src="scene.js"></script>
 <script src="workbook.js"></script><script src="achievements.js"></script><script src="slides.js"></script><script src="show.js"></script><script src="editor.js"></script><script src="settings.js"></script>
+<script src="draw.js"></script><script src="wheel.js"></script><script src="lucky.js"></script>
 </body></html>

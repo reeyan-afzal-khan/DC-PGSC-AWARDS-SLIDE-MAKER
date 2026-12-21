@@ -30,10 +30,15 @@ async function readSheets(file){
  }
  return sheets
 }
-function csvRows(text){
+function csvFile(rows){
+ // A leading apostrophe stops a spreadsheet from running text that looks like a formula.
+ const cell=text=>'"'+String(text).replace(/^(?=\s*[=+@-]|[\t\r\n])/,"'").replaceAll('"','""')+'"';
+ return new Blob(['\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv'})
+}
+function csvRows(text,delimiter){
  const rows=[];let row=[],value='',quoted=false;
  text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
- const mark=(text.split('\n')[0].match(/;/g)||[]).length>(text.split('\n')[0].match(/,/g)||[]).length?';':',';
+ const mark=delimiter||((text.split('\n')[0].match(/;/g)||[]).length>(text.split('\n')[0].match(/,/g)||[]).length?';':',');
  for(let i=0;i<=text.length;i++){
   const c=text[i];
   if(quoted){if(c==='"'&&text[i+1]==='"'){value+='"';i++}else if(c==='"')quoted=false;else value+=c??'';continue}
@@ -347,18 +352,26 @@ function peopleFrom(parsed,links,awards){
 // An empty workbook with one Yes/No column for each award of this event
 function blankWorkbook(awards){
  const head=['Full Name','Programme','Department',...awardSources(awards).map(source=>source.title)],second=['Candidate','Award category','Submission status','Evidence and achievements','Jury name','Jury score','Jury remarks'];
- const letter=i=>(i>25?letter(Math.floor(i/26)-1):'')+String.fromCharCode(65+i%26),last=letter(head.length-1);
+ return workbookTemplate([
+  {name:'Nominees',cells:head,widths:head.map((_,i)=>[30,14,28][i]||18),nominations:head.length>3},
+  {name:'Submissions',cells:second,widths:[30,34,18,70,20,12,34]}
+ ])
+}
+function workbookTemplate(sheets){
+ const letter=i=>(i>25?letter(Math.floor(i/26)-1):'')+String.fromCharCode(65+i%26),numbers=sheets.map((_,i)=>i+1);
  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main',xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',files=new Map();
  const row=cells=>'<row r="1" ht="32" customHeight="1">'+cells.map((text,i)=>'<c r="'+letter(i)+'1" s="1" t="inlineStr"><is><t>'+escapeText(text)+'</t></is></c>').join('')+'</row>';
  const sheet=(cells,widths,extra='')=>xml+'<worksheet xmlns="'+main+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+
   widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" style="2" customWidth="1"/>').join('')+'</cols><sheetData>'+row(cells)+'</sheetData>'+extra+'</worksheet>';
- const yesNo=head.length>3?'<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="D2:'+last+'400"><formula1>"Yes,No"</formula1></dataValidation></dataValidations>':'';
- files.set('[Content_Types].xml',xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+xlsxType+'.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+[1,2].map(n=>'<Override PartName="/xl/worksheets/sheet'+n+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>');
+ const yesNo=last=>'<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="D2:'+last+'400"><formula1>"Yes,No"</formula1></dataValidation></dataValidations>';
+ files.set('[Content_Types].xml',xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+xlsxType+'.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+numbers.map(n=>'<Override PartName="/xl/worksheets/sheet'+n+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>');
  files.set('_rels/.rels',xml+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+officeRel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>');
- files.set('xl/workbook.xml',xml+'<workbook xmlns="'+main+'" xmlns:r="'+officeRel+'"><sheets><sheet name="Nominees" sheetId="1" r:id="rId1"/><sheet name="Submissions" sheetId="2" r:id="rId2"/></sheets></workbook>');
- files.set('xl/_rels/workbook.xml.rels',xml+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+[1,2].map(n=>'<Relationship Id="rId'+n+'" Type="'+officeRel+'/worksheet" Target="worksheets/sheet'+n+'.xml"/>').join('')+'<Relationship Id="rId3" Type="'+officeRel+'/styles" Target="styles.xml"/></Relationships>');
+ files.set('xl/workbook.xml',xml+'<workbook xmlns="'+main+'" xmlns:r="'+officeRel+'"><sheets>'+numbers.map(n=>'<sheet name="'+escapeAttr(sheets[n-1].name)+'" sheetId="'+n+'" r:id="rId'+n+'"/>').join('')+'</sheets></workbook>');
+ files.set('xl/_rels/workbook.xml.rels',xml+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+numbers.map(n=>'<Relationship Id="rId'+n+'" Type="'+officeRel+'/worksheet" Target="worksheets/sheet'+n+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="'+officeRel+'/styles" Target="styles.xml"/></Relationships>');
  files.set('xl/styles.xml',xml+'<styleSheet xmlns="'+main+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0A2B44"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs></styleSheet>');
- files.set('xl/worksheets/sheet1.xml',sheet(head,head.map((_,i)=>[30,14,28][i]||18),yesNo));
- files.set('xl/worksheets/sheet2.xml',sheet(second,[30,34,18,70,20,12,34]));
+ sheets.forEach(({cells,widths,nominations},i)=>{
+  const extra=nominations?yesNo(letter(cells.length-1)):'';
+  files.set('xl/worksheets/sheet'+(i+1)+'.xml',sheet(cells,widths,extra))
+ });
  return makeZIP(files,{type:xlsxType})
 }

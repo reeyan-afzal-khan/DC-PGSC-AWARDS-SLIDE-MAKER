@@ -28,7 +28,7 @@ function fileAction(button,input,action){
 }
 function lock(value){
  busy=value;
- for(const el of document.querySelectorAll('main button,main input,main textarea,main select,header button')){
+ for(const el of document.querySelectorAll('#awardEditor :is(button,input,textarea,select),header button')){
   if(value){el.dataset.was=el.disabled?'1':'';el.disabled=true}
   else if(el.dataset.was!==undefined){el.disabled=!!el.dataset.was;delete el.dataset.was}
  }
@@ -585,9 +585,7 @@ $('winnersList').onclick=()=>{
    rows.push([award.title,place.caption.split('   /')[0],person.name,person.program,person.organisation||model.organisation,detailOf(person,award)])
   }
  }
- // A leading apostrophe stops a spreadsheet from running text that looks like a formula.
- const cell=text=>'"'+String(text).replace(/^(?=[=+@\t-])/,"'").replaceAll('"','""')+'"';
- saveFile(new Blob(['\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv'}),fileName('Winners.csv'));message(plural(rows.length-1,'recipient')+' saved for certificates or a mail merge.')
+ saveFile(csvFile(rows),fileName('Winners.csv'));message(plural(rows.length-1,'recipient')+' saved for certificates or a mail merge.')
 };
 let deckFile=null;
 async function chooseDeck(file){
@@ -671,6 +669,7 @@ document.addEventListener('drop',async e=>{
  if(!files.length)return;
  e.preventDefault();
  if(busy||document.fullscreenElement||document.querySelector('dialog[open]'))return;
+ if(!$('luckyDraw').hidden){luckyDrawFiles(files);return}
  const of=pattern=>files.find(file=>pattern.test(file.name)),pictures=files.filter(file=>file.type.startsWith('image/'));
  try{
   if(of(/\.(?:xlsx|xlsm|csv)$/i))await importWorkbook(of(/\.(?:xlsx|xlsm|csv)$/i));
