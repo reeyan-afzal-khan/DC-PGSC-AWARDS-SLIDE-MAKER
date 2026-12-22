@@ -91,19 +91,20 @@
 </button>
 </div></div>
 <p id="drawNotice" role="alert" hidden></p>
+<p id="drawStill" hidden>Animations are turned off on this computer, so the wheel shows each winner without spinning. <button class="link" id="drawAnimate">Spin it anyway</button></p>
 <div class="drawLayout">
 <section id="drawStage" aria-label="Lucky draw wheel">
-<button id="drawExit" hidden>Exit full screen</button>
-<div class="wheelFrame">
-<canvas id="drawWheel" width="1600" height="1600" aria-label="Prize wheel"></canvas>
-<svg class="pointer" viewBox="0 0 64 56" aria-hidden="true"><path d="M3 28 51 3Q60 0 60 11V45Q60 56 51 53Z" fill="#edbd61" stroke="#fff1be" stroke-width="3"/><path d="M6 28H58V11Q59 4 51 5Z" fill="#ffe7ab"/><circle cx="45" cy="28" r="6" fill="#17394e" stroke="#fff2cc" stroke-width="2"/></svg>
+<div class="stageTools"><button id="drawMute" title="Sound effects (M in full screen)">Mute</button><button id="drawExit" hidden>Exit full screen</button></div>
+<div class="wheelFrame" id="wheelFrame">
+<div class="wheelTurn"><canvas id="drawWheel" role="img" aria-label="Prize wheel"></canvas></div>
+<svg class="pointer" id="drawPointer" viewBox="0 0 64 56" aria-hidden="true"><path d="M3 28 51 3Q60 0 60 11V45Q60 56 51 53Z" fill="#edbd61" stroke="#fff1be" stroke-width="3"/><path d="M6 28H58V11Q59 4 51 5Z" fill="#ffe7ab"/><circle cx="45" cy="28" r="6" fill="#17394e" stroke="#fff2cc" stroke-width="2"/></svg>
 </div>
 <div class="drawResult">
 <div id="drawLabel"></div>
 <div id="drawMessage" aria-live="polite" aria-atomic="true"><div id="drawHeadline"></div><div id="drawCount"></div></div>
 <button class="gold" id="drawSpin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 1 0-2.3 7M21 4v7h-7"/></svg><span>Spin the wheel</span></button>
-<p id="stageNote"></p>
 </div>
+<p id="stageNote"></p>
 </section>
 <aside class="drawPanel" id="drawPanel" aria-label="Draw participants and winners" hidden>
 <div class="drawSource"><h2>Participants</h2><span id="sourceType"></span></div>
@@ -281,5 +282,5 @@
 <input type="file" id="clipFile" hidden>
 <script src="office.js"></script><script src="theme.js"></script><script src="rules.js"></script><script src="model.js"></script><script src="look.js"></script><script src="media.js"></script><script src="scene.js"></script>
 <script src="workbook.js"></script><script src="achievements.js"></script><script src="slides.js"></script><script src="show.js"></script><script src="editor.js"></script><script src="settings.js"></script>
-<script src="draw.js"></script><script src="wheel.js"></script><script src="lucky.js"></script>
+<script src="draw.js"></script><script src="wheel.js"></script><script src="confetti.js"></script><script src="effects.js"></script><script src="lucky.js"></script>
 </body></html>

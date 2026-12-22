@@ -97,11 +97,12 @@ const DrawRules=(()=>{
   }
   return people.filter(({name,id})=>id?!ids.has(id)&&!unnumbered.has(key(name)):!named.has(key(name)))
  }
- // Only show entry numbers for namesakes. Never put the private IDs on the projector.
+ // Entry numbers stay the same for the whole draw. Only show them for namesakes.
+ // Never put the private IDs on the projector.
  function labelled(people){
   const counts=new Map();
   for(const {name} of people)counts.set(key(name),(counts.get(key(name))||0)+1);
-  return people.map((person,i)=>({...person,label:person.name+(counts.get(key(person.name))>1?' · #'+(i+1):'')}))
+  return people.map((person,i)=>({...person,no:i+1,label:person.name+(counts.get(key(person.name))>1?' · #'+(i+1):'')}))
  }
 
  // Reject the short final interval, so every remaining slot has exactly the same probability.
@@ -111,39 +112,95 @@ const DrawRules=(()=>{
   do{crypto.getRandomValues(word)}while(word[0]>=limit);
   return word[0]%count
  }
- // The winner is already fixed. Randomise the motion independently, measuring
- // angles in turns and time in seconds. The browser interpolates between samples.
- function motion(count,chosen,random=()=>pick(10000)/10000){
+ // Angles are in turns and times in seconds. There is a peg between neighbours, and more
+ // of them for a few people. An odd number each keeps the pointer from stopping on a peg.
+ function pegs(count){
+  let each=1;
+  while(count*each<7)each+=2;
+  const cell=1/(count*each),reach=Math.min(.0106,.7*cell);
+  // The pointer touches a peg just before the middle, bends with it (in degrees) and snaps over it.
+  return {each,cell,reach,touch:.22*reach,snap:.78*reach,bend:1800*reach}
+ }
+ // The winner is already fixed. Randomise the motion independently, from where the wheel
+ // stopped last time. The browser interpolates between samples.
+ function motion(count,chosen,random=()=>pick(10000)/10000,from=0){
   const between=(low,high)=>low+(high-low)*random();
-  const target=Math.floor(between(7,11))-chosen/count,pull=between(.018,.042);
-  const frames=[{time:0,angle:0}];
+  const {cell,reach,touch,snap}=pegs(count),pull=between(.018,.042);
+  const speeds=[0,1,between(.3,.5),between(.84,1)],lasting=[between(.5,.7),between(.8,1.2),between(.5,.75)];
+  // A free wheel loses speed in proportion to its speed, so each name stays under the pointer
+  // a little longer than the one before. The last peg then catches the wheel and bends the pointer.
+  const air=Math.min(1.12,5/Math.log(4.5/cell))*between(.94,1.06),caught=touch+snap/2,over=cell/2+snap/2;
+  // How much further it would roll without that peg. This sets how long the last name stays.
+  const stay=between(1.25,1.5)/air;
+  let low=0,roll=1;
+  for(let i=0,high=1;i<50;i++){
+   if(Math.log(1+(cell-reach)/roll)+Math.PI/2*caught/roll>stay)low=roll;else high=roll;
+   roll=(low+high)/2
+  }
+  // The top speed follows from the distance: whole turns, and then the winner.
+  const pushed=lasting.reduce((sum,dt,i)=>sum+dt*(speeds[i]+speeds[i+1])/2,air*speeds[3]);
+  const before=from-pull-roll+touch-cell/2;
+  const target=Math.round(before+pushed*between(2.4,3)+chosen/count)-chosen/count,top=(target-before)/pushed;
+
+  const frames=[{time:0,angle:from}];
   let time=0;
   function segment(seconds,angleAt){
-   const steps=Math.ceil(seconds*32);
-   for(let i=1;i<=steps;i++){
-    const u=i/steps;
-    frames.push({time:time+seconds*u,angle:angleAt(u)})
-   }
+   const steps=Math.ceil(seconds*60);
+   for(let i=1;i<=steps;i++)frames.push({time:time+seconds*(i/steps),angle:angleAt(i/steps)});
    time+=seconds
   }
-  // A brief wind-up followed by a launch, a dip in speed, a second push and a long coast.
-  segment(between(.2,.34),u=>-pull*u*u*(3-2*u));
-  const speeds=[0,1,between(.28,.58),between(.8,1.08),between(.14,.24),.07];
-  const durations=[between(.45,.75),between(.85,1.4),between(.5,.95),between(1,1.6),between(1.7,2.5)];
-  const distance=durations.reduce((sum,dt,i)=>sum+dt*(speeds[i]+speeds[i+1])/2,0);
-  const scale=(target+pull)/distance;
-  durations.forEach((dt,i)=>{
-   const start=frames.at(-1).angle,from=speeds[i],to=speeds[i+1];
+  // A brief wind-up followed by a launch, a dip in speed, a second push and the long coast.
+  segment(between(.3,.42),u=>from-pull*u*u*(3-2*u));
+  const fastest=time+lasting[0];
+  lasting.forEach((dt,i)=>{
+   const start=frames.at(-1).angle,a=speeds[i]*top,b=speeds[i+1]*top;
    // Integrate a smooth change in angular speed so neither speed nor position jumps.
-   segment(dt,u=>start+scale*dt*(from*u+(to-from)*u**3*(1-u/2)))
+   segment(dt,u=>start+dt*(a*u+(b-a)*u**3*(1-u/2)))
   });
-  // Carry the arrival speed into a damped spring. Two diminishing swings end at rest.
-  const period=between(.66,.9),omega=2*Math.PI/period,arrival=scale*speeds.at(-1);
-  segment(2*period,u=>{
-   const t=2*period*u;
-   return target+arrival/omega*Math.sin(omega*t)*Math.exp(-2.5*t)*(1-u**4)
+  const coast=Math.log(top*speeds[3]*air/roll),peg=target+cell/2-touch;
+  segment(coast*air,u=>peg-roll*Math.expm1(coast*(1-u)));
+  segment(Math.PI/2*caught*air/roll,u=>peg+caught*Math.sin(Math.PI/2*u));
+  // The peg pushes it back, and it rocks into place with smaller and smaller swings.
+  const swing=between(1.35,1.6),omega=2*Math.PI/swing,decay=.28*omega,reveal=time+.8*swing;
+  segment(1.78*swing,u=>{
+   const t=1.78*swing*u;
+   return target+over*Math.exp(-decay*t)*(Math.cos(omega*t)+decay/omega*Math.sin(omega*t))*(1-u**4)
   });
-  return {frames,seconds:time}
+  return {frames,seconds:time,fastest,reveal}
  }
- return {sample,formLink,pastedSheet,detectHeader,columns,suggest,mapping,participants,remaining,labelled,pick,motion}
+ // The pointer bends with every peg that passes and springs back. Until a peg snaps past,
+ // the pointer stays with the same person. Each snap is a tick. When they come faster than
+ // the ear can follow, there are fewer of them, but the sound still slows down with the wheel.
+ function pointer(frames,count){
+  const {each,cell,reach,touch,snap,bend}=pegs(count),step=1/960,seconds=frames.at(-1).time;
+  const bends=[],passes=[],ticks=[];
+  let at=Math.round(frames[0].angle/cell),bent=0,speed=0,next=1,blend=0;
+  const note=time=>{
+   const person=((Math.round(-at/each)%count)+count)%count;
+   if(passes.at(-1)?.person!==person)passes.push({time,person})
+  };
+  const tick=(time,rate)=>{if(!ticks.length||time-ticks.at(-1).time>.02)ticks.push({time,rate})};
+  note(0);
+  for(let i=0;i*step<=seconds;i++){
+   const time=i*step;
+   while(frames[next].time<time)next++;
+   const a=frames[next-1],b=frames[next],pace=(b.angle-a.angle)/(b.time-a.time),angle=a.angle+pace*(time-a.time);
+   speed-=(2500*bent+30*speed)*step;bent+=speed*step;
+   const ahead=angle-(at+.5)*cell,behind=angle-(at-.5)*cell,rate=Math.abs(pace)/cell;
+   if(rate>20&&(blend+=(42-22*Math.exp((20-rate)/60))*step)>=1){blend--;tick(time,rate)}
+   if(ahead>snap||behind<-snap){
+    at+=ahead>snap?1:-1;note(time);
+    if(rate<=20)tick(time,rate)
+   }else{
+    const pushed=ahead>-touch?(ahead+touch)/reach:behind<touch?(behind-touch)/reach:0;
+    if(pushed&&(bent-bend*pushed)*pushed<0){
+     bent=bend*pushed;speed=Math.max(-250,Math.min(250,bend*pace/reach))
+    }
+   }
+   if(i%8===0)bends.push({time,angle:bent*Math.min(1,(seconds-time)*4)})
+  }
+  bends.push({time:seconds,angle:0});
+  return {bends,passes,ticks}
+ }
+ return {sample,formLink,pastedSheet,detectHeader,columns,suggest,mapping,participants,remaining,labelled,pick,pegs,motion,pointer}
 })();

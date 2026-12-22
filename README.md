@@ -49,7 +49,11 @@ If access expires, use **Check now** to grant access again or reconnect under **
 
 ### Run the draw
 
-Choose **Full screen** to hide the setup and lists. Click **Spin the wheel** or press Space or Enter in full screen. Esc exits. Each eligible person has the same chance. The browser selects one person with Web Crypto before the animation and saves the result immediately, even if the page reloads during a spin. New arrivals join on the next spin. For large groups the wheel shows ranges of entry numbers.
+Choose **Full screen** to hide the setup and lists and keep the screen awake. Then click **Spin the wheel**, press Space or Enter, or use a presenter remote. Esc exits. Each eligible person has the same chance. The browser selects one person with Web Crypto before the animation and saves the result immediately, even if the page reloads during a spin. New arrivals join on the next spin. With more than 100 people the wheel shows ranges of the entry numbers listed under **Participants**.
+
+The wheel ticks as it turns, and a fanfare greets each winner. The page makes these sounds itself. Select **Mute** on the stage, or press M in full screen, to turn them off. Try one spin on the projector beforehand to set the volume.
+
+If animation effects are turned off in Windows, each winner appears without a spin. Select **Spin it anyway** above the wheel to change that.
 
 Use one browser on one event computer. **Winners** shows results in order. **Download winners** saves a CSV with names, selected IDs or emails and draw times. Keep it private. **Reset draw** makes everyone eligible again. **Clear list** also removes the local list and connection. Neither action changes the source workbook.
 

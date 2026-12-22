@@ -86,6 +86,11 @@ test('a returning winner stays excluded after refresh, edits and a name-only imp
  assert.equal(rules.remaining({people:nameOnly,winners}).length,0);
  assert.equal(rules.remaining({people:winners,winners:nameOnly}).length,0)
 });
+test('entry numbers stay the same after a win and appear in the name only for namesakes',()=>{
+ const people=rules.labelled([{name:'Jo Kim',id:'a'},{name:'Lee Park',id:'b'},{name:'jo kim',id:'c'},{name:'Al',id:'d'}]);
+ assert.deepEqual(Array.from(people,p=>p.label),['Jo Kim · #1','Lee Park','jo kim · #3','Al']);
+ assert.deepEqual(Array.from(rules.remaining({people,winners:[people[1]]}),p=>p.no),[1,3,4])
+});
 test('sampling without replacement exhausts every participant once',()=>{
  const data=rules.sample();
  for(let n=data.people.length;n>0;n--){
@@ -136,4 +141,34 @@ test('the wheel slows, speeds up again and rocks back and forth with diminishing
   if(i)assert.ok(Math.abs(angle-target)<Math.abs(swings[i-1].angle-target))
  });
  assert.ok(Math.abs(speeds.at(-1))<.002)
+});
+test('a spin starts where the wheel stopped, and the pointer follows it to the winner',()=>{
+ for(const count of [1,2,3,12,40,100,600])for(const value of [0,.5,.9999]){
+  const chosen=Math.floor(count*.7),from=-.37;
+  const {frames,reveal,seconds}=rules.motion(count,chosen,()=>value,from),{bends,passes}=rules.pointer(frames,count);
+  assert.equal(frames[0].angle,from);
+  assert.equal(passes.at(-1).person,chosen);
+  if(count>1)assert.ok(reveal-passes.at(-1).time>1.5);
+  assert.ok(reveal<seconds&&seconds<13);
+  assert.ok(bends.every(({angle})=>Math.abs(angle)<25));
+  assert.equal(bends.at(-1).angle,0);assert.equal(bends.at(-1).time,seconds)
+ }
+});
+test('the last names stay under the pointer longer and longer',()=>{
+ for(const count of [12,40,100]){
+  const {frames,reveal}=rules.motion(count,5,()=>.5),times=[...rules.pointer(frames,count).passes.slice(-5).map(p=>p.time),reveal];
+  const stays=times.slice(1).map((time,i)=>time-times[i]);
+  stays.forEach((stay,i)=>{if(i)assert.ok(stay>stays[i-1])})
+ }
+});
+test('the ticks follow the pegs, never too many to hear, and slow down with the wheel',()=>{
+ for(const count of [1,2,12,40,100,600]){
+  const {frames,reveal}=rules.motion(count,Math.floor(count*.7),()=>.5),{passes,ticks}=rules.pointer(frames,count);
+  ticks.forEach(({time},i)=>{if(i)assert.ok(time-ticks[i-1].time>.02)});
+  assert.ok(ticks.every(({time},i)=>!ticks[i+45]||ticks[i+45].time-time>=1));
+  const last=ticks.slice(-5).map(({time})=>time);
+  last.forEach((time,i)=>{if(i>1)assert.ok(time-last[i-1]>last[i-1]-last[i-2])});
+  assert.ok(reveal-last[4]>1.5);
+  if(count>=12)assert.deepEqual(last,passes.slice(-5).map(({time})=>time))
+ }
 });

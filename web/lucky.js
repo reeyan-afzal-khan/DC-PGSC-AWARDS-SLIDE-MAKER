@@ -8,14 +8,14 @@ const luckyDrawFiles=(()=>{
  let pending=null,checked='',syncError='',lastCheck=0,version='';
 
  function notice(message=''){
-  $('drawNotice').hidden=!message;$('drawNotice').textContent=message
+  $('drawNotice').hidden=!message;$('drawNotice').textContent=message;syncStatus()
  }
  function showWorkspace(open){
   if(busy||working)return;
   if(open&&model.awards.length)pause();
   for(const id of ['awardEditor','awardActions'])$(id).hidden=open;
   box.hidden=$('drawActions').hidden=!open;
-  $('drawTab').setAttribute('aria-pressed',open);$('awardsTab').setAttribute('aria-pressed',!open);
+  $('drawTab').setAttribute('aria-pressed',open);$('awardsTab').setAttribute('aria-pressed',!open);playSky();
   if(open){
    if(!ready)start();
    else if(data.handle)checkLive()
@@ -34,7 +34,9 @@ const luckyDrawFiles=(()=>{
   lockDraw(true);
   try{
    const saved=await store.get('luckyDraw');
-   if(saved)data=saved
+   if(saved)data=saved;
+   stageBox.classList.toggle('animated',!!await store.get('spinAnyway'));playSky();
+   hush(!!await store.get('drawMuted'))
   }catch{
    volatile=true;$('drawPrivacy').textContent='Browser storage is unavailable. Reloading will erase this draw.'
   }
@@ -42,9 +44,28 @@ const luckyDrawFiles=(()=>{
    const sky=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
    stageBox.style.setProperty('--sky','url("'+sky+'")')
   }).catch(()=>{});
+  builtIn('sky').then(({player})=>{sky.src=player.src;playSky()}).catch(()=>{});
   ready=true;renderDraw();lockDraw(false);
   if(data.handle)checkLive()
  }
+ // The sky moves as it does behind the award slides. The still picture stays until it plays.
+ const sky=make('video');
+ sky.id='drawSky';sky.muted=sky.loop=sky.playsInline=true;sky.onplaying=()=>sky.classList.add('on');stageBox.prepend(sky);
+ function playSky(){
+  $('drawStill').hidden=!DrawWheel.still();
+  if(box.hidden||DrawWheel.still())sky.pause();else if(sky.src)sky.play().catch(()=>{})
+ }
+ matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',playSky);
+ $('drawAnimate').onclick=()=>{
+  stageBox.classList.add('animated');store.set('spinAnyway',true).catch(()=>{});playSky()
+ };
+ let muted=false;
+ function hush(value){
+  muted=value;DrawSounds.mute(value);
+  $('drawMute').textContent=value?'Unmute':'Mute'
+ }
+ $('drawMute').onclick=()=>{hush(!muted);store.set('drawMuted',muted||null).catch(()=>{})};
+ $('drawMute').onmousedown=event=>event.preventDefault();   // The next press of Space must still spin the wheel
  // Commit before animating. A reload during a spin cannot silently re-enter a winner.
  // Compare revisions within the same transaction so two open tabs cannot draw twice.
  async function save(next){
@@ -102,9 +123,9 @@ const luckyDrawFiles=(()=>{
   $('drawStats').textContent=eligible.length+' left · '+plural(data.winners.length,'winner');
   if($('drawPanel').hidden){list.replaceChildren();return}
   const people=winners?data.winners:eligible;
-  list.replaceChildren(...people.map(({label,time},i)=>{
+  list.replaceChildren(...people.map(({label,no,time},i)=>{
    const row=make('li');
-   row.append(make('span','entryNo',String(i+1).padStart(2,'0')),make('span','',label));
+   row.append(make('span','entryNo',String(winners?i+1:no).padStart(2,'0')),make('span','',label));
    if(winners)row.append(make('small','',new Date(time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})));
    return row
   }));
@@ -125,7 +146,9 @@ const luckyDrawFiles=(()=>{
   $('liveStatus').hidden=!data.handle;
   $('liveStatus').classList.toggle('failed',!!syncError);
   $('syncNote').textContent=syncError||(checked?'File checked at '+checked:'Checking workbook…');
-  $('stageNote').textContent=data.source==='sample'?'Sample draw':syncError?'Workbook unavailable. Open Participants to reconnect.':''
+  // In full screen this line is the only place for a message.
+  $('stageNote').textContent=document.fullscreenElement===stageBox&&$('drawNotice').textContent||
+   (data.source==='sample'?'Sample draw':syncError?'Workbook unavailable. Open Participants to reconnect.':'')
  }
  function display(title,headline,count,action){
   $('drawLabel').textContent=title;
@@ -336,27 +359,59 @@ const luckyDrawFiles=(()=>{
  setInterval(()=>checkLive(),10000);
  document.addEventListener('visibilitychange',()=>{if(Date.now()-lastCheck>10000)checkLive()});
 
- spin.onclick=()=>run(async()=>{
-  if(data.handle)await refreshFile(true);
+ async function drawWinner(){
+  if(data.handle){
+   $('drawCount').textContent='Checking for new responses…';
+   try{await refreshFile(true)}finally{renderDraw(true)}
+  }
   const eligible=pool();
   if(!eligible.length)return;
   const chosen=rules.pick(eligible.length),winner={...eligible[chosen],time:Date.now(),slot:chosen};
   await save({...data,winners:[...data.winners,winner]});
-  stageBox.classList.remove('revealed');
+  stageBox.classList.remove('revealed');stageBox.classList.add('spinning');
+  // Screen readers wait for the winner instead of reading every name that goes past.
+  $('drawMessage').setAttribute('aria-busy',true);
   display('Draw '+String(data.winners.length).padStart(2,'0'),'Spinning…',plural(eligible.length,'participant'),'Spinning…');
-  try{await DrawWheel.spin(eligible,chosen)}
-  finally{renderDraw(true)}
- });
+  try{await DrawWheel.spin(eligible,chosen,DrawSounds.spin,({label})=>{$('drawHeadline').textContent=label})}
+  finally{renderDraw(true);$('drawMessage').setAttribute('aria-busy',false)}
+  DrawSounds.win();
+  if(DrawWheel.still())return;
+  // Give the winner a moment. A second press must not replace the name straight away.
+  confetti();await new Promise(done=>setTimeout(done,2500))
+ }
+ // The first time, the sound card takes a tenth of a second to open. Begin while the button is still going down.
+ spin.onpointerdown=()=>{DrawSounds.open();DrawSounds.rest()};
+ spin.onclick=async()=>{
+  DrawSounds.open();await run(drawWinner);DrawSounds.rest();
+  stageBox.classList.remove('spinning');
+  if(document.activeElement===document.body)spin.focus({preventScroll:true})
+ };
 
  $('drawFull').onclick=async()=>{
+  DrawSounds.open();   // Some projectors take a moment before their speakers play
   try{await stageBox.requestFullscreen();spin.focus({preventScroll:true})}
-  catch{notice('Full screen is unavailable. Try opening the page directly in Edge or Chrome.')}
+  catch{DrawSounds.rest();notice('Full screen is unavailable. Try opening the page directly in Edge or Chrome.')}
  };
  $('drawExit').onclick=()=>document.exitFullscreen();
- document.addEventListener('fullscreenchange',()=>{$('drawExit').hidden=document.fullscreenElement!==stageBox});
+ // On the projector, keep the screen awake and hide the mouse when it rests.
+ let awake=null,resting=0;
+ async function presenting(){
+  const full=document.fullscreenElement===stageBox;
+  $('drawExit').hidden=!full;syncStatus();
+  if(!full){awake?.release();awake=null;DrawSounds.rest()}
+  else if(!document.hidden&&(!awake||awake.released))awake=await navigator.wakeLock?.request('screen').catch(()=>null)
+ }
+ for(const event of ['fullscreenchange','visibilitychange'])document.addEventListener(event,presenting);
+ function stir(){
+  stageBox.classList.remove('resting');clearTimeout(resting);resting=setTimeout(()=>stageBox.classList.add('resting'),2500)
+ }
+ stageBox.addEventListener('pointermove',({movementX,movementY})=>{if(movementX||movementY)stir()});
+ // Presenter remotes send Page Down or an arrow.
  document.addEventListener('keydown',event=>{
-  if(document.fullscreenElement!==stageBox||event.ctrlKey||event.altKey||event.metaKey||event.target===$('drawExit'))return;
-  if([' ','Enter'].includes(event.key)){event.preventDefault();if(!event.repeat)spin.click()}
+  if(document.fullscreenElement!==stageBox||event.ctrlKey||event.altKey||event.metaKey)return;
+  if(event.key.toLowerCase()==='m'&&!event.repeat){$('drawMute').click();stir()}
+  if([' ','Enter'].includes(event.key)&&event.target.closest?.('.stageTools'))return;
+  if([' ','Enter','ArrowRight','PageDown'].includes(event.key)){event.preventDefault();if(!event.repeat)spin.click()}
  });
 
  function confirmChange(clear){
