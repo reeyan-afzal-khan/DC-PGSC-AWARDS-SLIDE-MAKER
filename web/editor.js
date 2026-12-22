@@ -230,7 +230,7 @@ function renderRanking(award,chosen){
   mode.add(new Option('Manual order','manual'));mode.add(new Option('Highest score first','score'));mode.value=scored?'score':'manual';
   mode.onchange=()=>{model.byScore[award.id]=mode.value==='score';chosenChanged()};label.append(mode);heading.append(label)
  }
- const first=(award.lastFirst&&isRanked(award)?' 1st place is announced last.':'')+(announcesPlaces(award)?' Each nominee slide names the place that follows.':'');
+ const first=(buildsUp(award)?' 1st place is announced last.':'')+(announcesPlaces(award)?' Each nominee slide names the place that follows.':'');
  area.append(heading,make('p','',(papers?'Highest factor first. Equal factors share a place.':scored?'Equal scores share a place. Recipients without a score come last. Scores never appear on the slides.':places?'Choose a place or use the arrows. The group slide keeps its own order.':'Use the arrows to set the order.')+first));
  if(!chosen.length)area.append(make('p','empty',papers?'No nominee has a qualifying paper yet.':'Select recipients to build the order.'));
  chosen.forEach((person,i)=>{
@@ -264,7 +264,7 @@ function renderRanking(award,chosen){
   }
   const views=make('div','previewButtons'),winner=make('button','link','Preview'),roster=make('button','link','Roster');
   winner.setAttribute('aria-label','Preview '+person.name);winner.onclick=()=>viewWinner(person);
-  roster.setAttribute('aria-label','Show the nominees before '+person.name);roster.onclick=()=>{focusId=person.id;showDetails();showSlide(reelSlides()[slideOf('winner',person)].from.index);toStage()};
+  roster.setAttribute('aria-label','Show the nominees before '+person.name);roster.onclick=()=>{focusId=person.id;showDetails();showSlide(reelSlides().slice(0,slideOf('winner',person)).findLastIndex(slide=>slide.kind==='group'));toStage()};
   if(award.reveal!=='group')views.append(roster);
   views.append(winner);row.append(views);area.append(row)
  })

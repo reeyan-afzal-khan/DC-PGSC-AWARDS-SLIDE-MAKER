@@ -64,7 +64,7 @@ function fillAwards(){
  const award=activeAward();$('awardForm').hidden=!award;$('matchAgain').hidden=!lastBook;fillClips();
  if(!award)return;
  for(const field of awardFields){
-  const value=award[field.dataset.award];
+  const value=field.dataset.award==='order'?buildsUp(award):award[field.dataset.award];
   if(field.type==='checkbox')field.checked=value;else setField(field,Array.isArray(value)?value.join(', '):String(value))
  }
  const shown={papers:award.select==='papers',ranked:isRanked(award),lineups:isRanked(award)&&award.reveal!=='group',plain:!isRanked(award),group:award.reveal==='group',pages:award.pages,music:award.music};
@@ -73,8 +73,8 @@ function fillAwards(){
 }
 for(const field of awardFields)field.oninput=()=>{
  const award=activeAward(),key=field.dataset.award;
- award[key]=field.type==='checkbox'?field.checked:key==='only'?field.value.split(/[,;]/).map(text=>programName(text)).filter(Boolean):key==='strict'?field.value==='true':key==='minimum'?Math.max(0,Number(field.value)||0):field.value;
- settingsChanged(['select','reveal','lastFirst','announcePlaces','selectedOnly','pages','index','minimum','strict'].includes(key));
+ award[key]=key==='order'?field.checked?'up':'down':field.type==='checkbox'?field.checked:key==='only'?field.value.split(/[,;]/).map(text=>programName(text)).filter(Boolean):key==='strict'?field.value==='true':key==='minimum'?Math.max(0,Number(field.value)||0):field.value;
+ settingsChanged(['select','reveal','order','announcePlaces','selectedOnly','pages','index','minimum','strict'].includes(key));
  fillAwards();
  // Show the slide that the change affects.
  if(['pagesTitle','pages'].includes(key)&&slideOf('page')>=0)showSlide(slideOf('page'));

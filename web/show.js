@@ -2,7 +2,7 @@
 // The live show: playback, full screen, keyboard control and recording.
 const $=id=>document.getElementById(id),stage=$('stage'),g=stage.getContext('2d',{alpha:false});
 let chapter='';                          // '', 'opening' or 'closing'. Empty means the selected award
-let reel=null,index=0,local=0,spun=0;    // Slides of this chapter, the current one and the seconds spent on it
+let reel=null,index=0,local=0,spun=0;    // Slides of this chapter, the current one, the seconds spent on it and on the one before
 let running=false,held=false,preview=false,allPlaying=false,recording=false,dark=false;
 let origin=0,frame=0,previous=null,recorder=null,awake=null;
 
@@ -54,11 +54,11 @@ function updateButtons(){
 function enter(i,{settled=false}={}){
  const from=current(),next=reelSlides()[i];
  if(!next)return;
- // A portrait that travels to the stage needs no crossfade.
+ // A morph needs no crossfade. It draws what is left of the slide before.
  const travels=next.scene.transition.morph&&!settled&&i===from.index+1;
  previous=travels?null:{image:snapshot(),at:performance.now(),seconds:settled?.4:next.scene.transition.seconds/rate()};
- spun+=local*rate();index=i;local=settled?next.scene.rest/rate():0;held=preview=false;origin=performance.now()-local*1000;
- startTrack(next.track);syncFilms(true);updateButtons()
+ spun=local*rate();index=i;local=settled?next.scene.rest/rate():0;held=preview=false;origin=performance.now()-local*1000;
+ startTrack(next.track);syncFilms(!travels||filmOf(from)?.own!==filmOf(next)?.own);updateButtons()
 }
 function openChapter(id,options={}){
  const image=snapshot();

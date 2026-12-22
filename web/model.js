@@ -36,6 +36,8 @@ function readAward(given){
  if(!selections[award.select])award.select='single';
  if(!reveals[award.reveal])award.reveal='suspense';
  if(!['q1','wos','any'].includes(award.index))award.index='q1';
+ // Older setups only say whether 1st place comes last.
+ if(!['up','down'].includes(award.order))award.order=given.lastFirst===true?'up':'';
  return award
 }
 function readLook(given){
@@ -143,15 +145,11 @@ function detailOf(person,award){
 // Every slide of an award, in the order the audience sees them. Each one becomes one PowerPoint slide.
 function slidesFor(award,neutral=false){
  const ordered=neutral?[]:winners(award),slides=[],together=award.reveal==='group';
- let group=null;   // The nominee slide shown last
  for(const {people,winner,showGroup} of roundsFor(audience(award,neutral),revealOrder(ordered,award),award)){
-  if(showGroup&&people.length){
-   group={kind:'group',award,people,winner:together?null:winner,ordered};
-   slides.push(group)
-  }
+  if(showGroup&&people.length)slides.push({kind:'group',award,people,winner:together?null:winner,ordered});
   if(!winner)continue;
-  // The portrait grows out of the nominee slide, or flies in from its place there when that slide is already gone.
-  slides.push({kind:'winner',award,winner,ordered,from:together?null:group,morph:!together&&showGroup});
+  // The portrait grows out of the slide before. After another recipient, it takes the place of the portrait that is there.
+  slides.push({kind:'winner',award,winner,ordered,from:together?null:slides.at(-1)});
   if(award.pages)for(const page of achievementPages(winner,award))slides.push({kind:'page',award,winner,page})
  }
  return slides

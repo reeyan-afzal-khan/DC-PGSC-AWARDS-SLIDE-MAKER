@@ -13,7 +13,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 theme = Path(__file__).resolve().parent
 root = theme.parent
 
-artwork = ['sky.jpg', 'ribbons.jpg', 'reveal-ring.png', 'dc-logo-light.png']
+# ring.png is reveal-ring.png without its two glints. They are drawn with glint.png, so that they can move.
+artwork = ['sky.jpg', 'ribbons.jpg', 'ring.png', 'glint.png', 'dc-logo-light.png']
 parts = ['theme1.xml', 'slideMaster1.xml', 'slideMaster1.xml.rels', 'slideLayout1.xml', 'notesMaster1.xml']
 
 workbooks = sorted(p for p in (root / 'assets').glob('*.xlsx') if not p.name.startswith('~$'))

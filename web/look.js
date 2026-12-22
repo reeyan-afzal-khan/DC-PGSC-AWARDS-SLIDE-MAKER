@@ -72,21 +72,32 @@ function cover(c,image,w,h){
 }
 
 // Everything the slides draw that is not text or a portrait.
-const artwork={sky:null,ribbons:null,ring:null,logo:null,files:{}};
+const artwork={sky:null,ribbons:null,ring:null,litRing:null,glint:null,logo:null,files:{}};
+// A glint is a star of light on a gold ring. Its size, and its distance from the centre, as a share of the ring picture.
+const glintSize=200/720,glintOrbit=276.1/720;
 let artworkRun=0;
 async function prepareArtwork(){
  const run=++artworkRun,look=model.look;
  palette=paletteFor(look);
  const kit=await kitFiles,original=palette.navy;
- const [sky,ribbons,ring]=await Promise.all([kitImage('sky.jpg','image/jpeg'),kitImage('ribbons.jpg','image/jpeg'),kitImage('reveal-ring.png','image/png')]);
- const dye=image=>original?image:recolour(image),next={sky:dye(sky),ribbons:dye(ribbons),ring:dye(ring),logo:null,files:{}};
+ const [sky,ribbons,ring,glint]=await Promise.all([kitImage('sky.jpg','image/jpeg'),kitImage('ribbons.jpg','image/jpeg'),kitImage('ring.png','image/png'),kitImage('glint.png','image/png')]);
+ const dye=image=>original?image:recolour(image),next={sky:dye(sky),ribbons:dye(ribbons),ring:dye(ring),glint:dye(glint),logo:null,files:{}};
+ // A nominee's ring carries its two glints along as it turns. On a winner's ring they move by themselves.
+ next.litRing=canvasOf(ring.width,ring.height,(c,w)=>{
+  c.drawImage(next.ring,0,0);
+  for(const degrees of [311.7,153.7]){
+   const angle=degrees*Math.PI/180,side=w*glintSize;
+   c.drawImage(next.glint,w*(.5+glintOrbit*Math.sin(angle))-side/2,w*(.5-glintOrbit*Math.cos(angle))-side/2,side,side)
+  }
+ });
  if(look.background){
   const picture=await loadImage(look.background);
   next.sky=next.ribbons=canvasOf(1920,1080,(c,w,h)=>{cover(c,picture,w,h);c.globalAlpha=look.shade/100;c.fillStyle=palette.shadow;c.fillRect(0,0,w,h)})
  }
  if(look.logo)next.logo=dressLogo(look.logo==='sample'?await kitImage('dc-logo-light.png','image/png'):await loadImage(look.logo),look.logoStyle);
  for(const back of ['sky','ribbons'])next.files[back]=original&&!look.background?await kit.bytes(back+'.jpg'):await canvasBytes(next[back],'image/jpeg',.93);
- next.files.ring=original?await kit.bytes('reveal-ring.png'):await canvasBytes(next.ring,'image/png');
+ for(const name of ['ring','glint'])next.files[name]=original?await kit.bytes(name+'.png'):await canvasBytes(next[name],'image/png');
+ next.files.litRing=await canvasBytes(next.litRing,'image/png');
  next.files.logo=next.logo&&await canvasBytes(next.logo,'image/png');
  next.files.note=await canvasBytes(noteIcon(),'image/png');
  if(run!==artworkRun)return false;   // A newer choice is already on its way

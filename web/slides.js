@@ -24,20 +24,25 @@ function timingXml({effects,press,media}){
   '<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="'+value+'"/></p:to></p:set>';
  const dissolve=(spid,way,length)=>'<p:animEffect transition="'+way+'" filter="fade"><p:cBhvr><p:cTn id="'+id()+'" dur="'+ms(length)+'"/>'+shape(spid)+'</p:cBhvr></p:animEffect>';
  const call=(e,command)=>'<p:cmd type="call" cmd="'+command+'"><p:cBhvr><p:cTn id="'+id()+'" dur="1" fill="hold"/>'+shape(e.spid)+'</p:cBhvr></p:cmd>';
- const grow=(e,name,from)=>'<p:anim calcmode="lin" valueType="num"><p:cBhvr><p:cTn id="'+id()+'" dur="'+ms(e.travel)+'" accel="24000" decel="64000" fill="hold"/>'+shape(e.spid)+'<p:attrNameLst><p:attrName>'+name+'</p:attrName></p:attrNameLst></p:cBhvr>'+
-  '<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="'+from.toFixed(8)+'"/></p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="#'+name+'"/></p:val></p:tav></p:tavLst></p:anim>';
+ // Move a shape by a formula, in which $ runs from 0 to 1 and #ppt_x is the place of the shape on the slide.
+ const move=(e,name,formula)=>'<p:anim calcmode="lin" valueType="num"><p:cBhvr><p:cTn id="'+id()+'" dur="'+ms(e.length)+'" fill="hold"/>'+shape(e.spid)+'<p:attrNameLst><p:attrName>'+name+'</p:attrName></p:attrNameLst></p:cBhvr>'+
+  '<p:tavLst><p:tav tm="0" fmla="#'+name+formula+'"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="1"/></p:val></p:tav></p:tavLst></p:anim>';
+ const number=v=>(v<0?'-':'+')+Math.abs(v).toFixed(5);
  const kinds={
   entrance:{preset:10,type:'entr',body:e=>visible(e.spid,'visible',0)+dissolve(e.spid,'in',e.length)},
-  // The portrait starts small, where it stood among the nominees.
-  flight:{preset:23,type:'entr',body:e=>visible(e.spid,'visible',0)+Object.entries(e.from).map(([name,value])=>grow(e,name,value)).join('')+dissolve(e.spid,'in',e.length)},
   exit:{preset:10,type:'exit',body:e=>dissolve(e.spid,'out',e.length)+visible(e.spid,'hidden',ms(e.length)-1)},
   spin:{preset:8,type:'emph',body:e=>'<p:animRot by="'+Math.round((e.turns||1)*21600000)+'"><p:cBhvr><p:cTn id="'+id()+'" dur="'+ms(e.length)+'" fill="hold"/>'+shape(e.spid)+'<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst></p:cBhvr></p:animRot>'},
+  // A glint glides along its ring and back.
+  glide:{preset:0,type:'emph',body:({item,...e})=>{
+   const r=ringSide(item.d)*glintOrbit,rest=glintAngle(item,0)*radians,angle='('+(item.at*radians).toFixed(5)+number(item.sway*radians)+'*sin('+((e.turns||1)*2*Math.PI).toFixed(5)+'*$'+number(item.lag*radians)+'))';
+   return move(e,'ppt_x','+'+(r/1280).toFixed(5)+'*(sin'+angle+number(-Math.sin(rest))+')')+move(e,'ppt_y','-'+(r/720).toFixed(5)+'*(cos'+angle+number(-Math.cos(rest))+')')
+  }},
   play:{preset:1,type:'mediacall',body:e=>call(e,'playFrom(0.0)')},
   stop:{preset:3,type:'mediacall',body:e=>call(e,'stop')}
  };
  const effect=(e,first='withEffect')=>{
   const kind=kinds[e.kind];
-  return '<p:par><p:cTn id="'+id()+'" presetID="'+kind.preset+'" presetClass="'+kind.type+'" presetSubtype="'+(e.kind==='flight'?16:0)+'"'+(e.kind==='spin'&&!e.turns?' repeatCount="indefinite"':'')+' fill="hold"'+(e.group==null?'':' grpId="'+e.group+'"')+' nodeType="'+first+'">'+
+  return '<p:par><p:cTn id="'+id()+'" presetID="'+kind.preset+'" presetClass="'+kind.type+'" presetSubtype="0"'+(e.endless?' repeatCount="indefinite"':'')+' fill="hold"'+(e.group==null?'':' grpId="'+e.group+'"')+' nodeType="'+first+'">'+
    '<p:stCondLst><p:cond delay="'+Math.round((e.delay||0)*1000)+'"/></p:stCondLst><p:childTnLst>'+kind.body(e)+'</p:childTnLst></p:cTn></p:par>'
  };
  // One group for everything that runs by itself, and one for the presenter's press.
@@ -63,7 +68,7 @@ function transitionXml({morph,seconds},after){
 const fadeSteps=[.235,.225,.2,.175,.11,.04,.015],fadeGap=.155;
 
 // One slide: shapes, animation and the files it needs
-function slideParts(slide,{unit,names,hold,neutral}){
+function slideParts(slide,{unit,names,hold,neutral,painted}){
  const scene=sceneOf(slide),emu=v=>Math.round(v*unit),scale=unit/9525,rels=[],shapes=[],effects=[],press=[],media=[],speed=rate();
  // PowerPoint counts the time of a slide, and starts its effects, when the transition is over.
  const stay=hold&&Math.max(.2,hold-scene.transition.seconds/speed);
@@ -91,41 +96,44 @@ function slideParts(slide,{unit,names,hold,neutral}){
   const paragraphs=item.flow?item.flow.map(row=>[row]):[item.rows],pace=Math.round(item.pitch/1.15*100);
   const body=paragraphs.map(rows=>'<a:p><a:pPr marL="0" indent="0" algn="'+item.align+'">'+(item.rows.length>1?'<a:lnSpc><a:spcPct val="'+pace*1000+'"/></a:lnSpc>':'')+'<a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buNone/></a:pPr>'+
    rows.map((row,i)=>(i?'<a:br><a:rPr '+style(row)+'/></a:br>':'')+'<a:r><a:rPr '+style(row)+'>'+look(row)+'</a:rPr><a:t>'+escapeText(row.text)+'</a:t></a:r>').join('')+'</a:p>').join('');
-  shapes.push('<p:sp><p:nvSpPr><p:cNvPr id="'+(++id)+'" name="'+escapeAttr(item.name)+'"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>'+frame(item.x,item.y,item.w,item.h)+'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'+
+  shapes.push('<p:sp><p:nvSpPr><p:cNvPr id="'+(++id)+'" name="'+escapeAttr(shown(item.name))+'"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>'+frame(item.x,item.y,item.w,item.h)+'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'+
    '<p:txBody><a:bodyPr wrap="'+(item.flow?'square':'none')+'" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="'+item.anchor+'"><a:noAutofit/></a:bodyPr><a:lstStyle/>'+body+'</p:txBody></p:sp>');
   return id
  }
 
- const still=names[scene.back],background=link(file(still)),moving=filmOf(slide),film=names.media.get(mediaKey(moving));
+ // What covers the slide. PowerPoint fades it out and in again during a morph, and then the painted rings below it show, so it must not pair the two.
+ const still=names[scene.back],background=link(file(painted||still)),moving=filmOf(slide),film=names.media.get(mediaKey(moving));
+ const above=painted||scene.transition.morph?slide.kind==='group'?'!!Nominee background':'!!Winner background':'Moving background';
  if(film){
   // Crop a video of another shape to the slide instead of stretching it.
   const ratio=(film.ratio||16/9)*9/16,side=Math.round((1-Math.min(ratio,1/ratio))*50000),crop=side>500?'<a:srcRect '+(ratio>1?'l="'+side+'" r=':'t="'+side+'" b=')+'"'+side+'"/>':'';
-  const spid=picture('Moving background',film.poster||still,0,0,1280,720,{crop,extra:embedded('video',film.file)});
+  const spid=picture(above,film.poster||still,0,0,1280,720,{crop,extra:embedded('video',film.file)});
   effects.push({kind:'play',spid});media.push({kind:'video',spid})
- }
+ }else if(painted)picture(above,still,0,0,1280,720);
  const track=trackOf(slide),music=names.media.get(mediaKey(track));
  for(const [i,share] of music?fadeSteps.entries():[]){
   const spid=picture('Music'+(i?' (fade '+(i+1)+')':''),names.note,1300,40,42.7,42.7,{extra:embedded('audio',music.file,track.rise)}),stop={kind:'stop',spid,delay:i*fadeGap};
   effects.push({kind:'play',spid});media.push({kind:'audio',spid,level:Math.round(share*track.level*100000)});
   if(stay)effects.push({...stop,delay:Math.max(0,stay-1.1)+stop.delay});else press.push(stop)
  }
+ // An own video can have a ring of its own. Then the gold one fades away, and does not come back for a winner who follows another.
+ const ringless=film&&moving.own&&model.look.filmRing;
  for(const item of scene.items){
+  if(ringless&&isRing(item)&&slide.from?.kind==='winner')continue;
   const start=item.in?.[0],isText=item.type==='text';let spid;
   if(isText)spid=text(item);
   else if(item.type==='logo')spid=picture(item.name,names.logo,item.x,item.y,item.w,item.h,{about:model.organisation||'Event logo'});
   else if(item.type==='photo')spid=picture(item.name,names.photos.get(item.person.id),item.x-item.d/2,item.y-item.d/2,item.d,item.d,{about:'Portrait of '+item.person.name,shape:'ellipse',line:'<a:ln w="'+Math.round(14300*scale)+'"><a:solidFill>'+colourXml(palette.edge)+'</a:solidFill></a:ln>'});
   else{
-   const side=ringSide(item.d);spid=picture(item.name,names.ring,item.x-side/2,item.y-side/2,side,side,{turned:item.phase});
-   if(film&&moving.own&&model.look.filmRing)effects.push({kind:'exit',spid,length:.45});
-   // A ring that keeps turning would hold up a timed slide, so there it turns only until the next one.
-   else if(!scene.calm)effects.push({kind:'spin',spid,...stay?{length:stay,turns:stay*speed/turnSeconds}:{length:turnSeconds/speed}})
+   const glint=item.type==='glint',[x,y,side]=glint?glintPlace(item,0):[item.x,item.y,ringSide(item.d)];
+   spid=picture(item.name,names[glint?'glint':item.turns?'litRing':'ring'],x-side/2,y-side/2,side,side,{turned:item.phase});
+   if(ringless)effects.push({kind:'exit',spid,length:.45});
+   // Something that keeps moving would hold up a timed slide, so there it moves only until the next one.
+   else if(!scene.calm&&(glint||item.turns))effects.push({kind:glint?'glide':'spin',spid,item,...stay?{length:stay,turns:stay*speed/turnSeconds}:{length:turnSeconds/speed,endless:true}})
   }
   // PowerPoint waits for the transition before it starts the effects. What the transition brings in needs no effect.
   const settled=scene.transition.morph?scene.transition.seconds:0;let group=0;
-  if(item.in&&item.from&&!scene.transition.morph){
-   const [x,y,d]=item.from;
-   effects.push({kind:'flight',spid,length:item.in[1]/speed,travel:scene.travel/speed,from:{ppt_w:d/1280,ppt_h:d/720,ppt_x:x/1280,ppt_y:y/720}})
-  }else if(item.in&&start>=settled)effects.push({kind:'entrance',spid,delay:(start-settled)/speed,length:item.in[1]/speed,group:isText?group++:null});
+  if(item.in&&start>=settled)effects.push({kind:'entrance',spid,delay:(start-settled)/speed,length:item.in[1]/speed,group:isText?group++:null});
   if(item.out)effects.push({kind:'exit',spid,delay:(item.out[0]-settled)/speed,length:item.out[1]/speed,group:isText?group++:null})
  }
  return {rels,loud:!!music,xml:xmlHead+'<p:sld '+drawingNs+' showMasterSp="0"><p:cSld name="'+escapeAttr(scene.name)+'"><p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="'+background+'"/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>'+
@@ -246,7 +254,7 @@ function notesFor(slide,next,{loud,neutral,last}){
  };
  const onward=!next?last:neutral?'for the next award':next.kind==='title'?'for the closing slide':next.kind==='page'?kind==='page'?'for more achievements':'for the achievements':
   next.kind==='group'?next.award===award?placeAhead(next)?'to introduce the '+placeAhead(next)+' award':'for the remaining nominees':'to introduce the '+next.award.title+' nominees':
-  (next.from?'to zoom in on ':kind==='group'?'to reveal ':'to introduce ')+details(next.winner);
+  (next.from?.kind==='group'?'to zoom in on ':kind==='group'?'to reveal ':'to introduce ')+details(next.winner);
  return [intro,(kind==='winner'?'After the applause, press':'Press')+' Right Arrow '+(fade?'again ':'')+onward+'.'].filter(Boolean)
 }
 // Notes need a master with a theme of its own. Use the one in the deck, or add ours.
@@ -276,6 +284,13 @@ function deckSlides(awards,neutral,titles){
  if(titles&&model.closing)list.push(titleSlide('closing'));
  return list
 }
+// During a morph PowerPoint melts one slide background into the next. With the rings painted on them, the rings of the nominees melt into the one of the winner.
+// After an achievement slide the ring is there already.
+const meltsWith=(slide,next)=>slide.kind==='group'?next?.from===slide:slide.kind==='winner'&&!!slide.from&&slide.from.kind!=='page';
+const paintedRings=scene=>canvasBytes(canvasOf(1920,1080,c=>{
+ c.scale(1.5,1.5);c.drawImage(artwork[scene.back],0,0,1280,720);
+ for(const item of scene.items.filter(isRing))painters[item.type](c,item,0)
+}),'image/jpeg',.88);
 async function createDeck({slides,neutral=false,media=new Map(),target=null,range=null}){
  const files=new Map(),mark='award-'+newId().slice(0,4)+'-',names={photos:new Map(),media:new Map()},folder='ppt/media/',reused=new Set(),added=new Map();
  // A picture, track or video that the deck already holds is used again instead of being added twice. The same goes for a track of several awards.
@@ -287,7 +302,8 @@ async function createDeck({slides,neutral=false,media=new Map(),target=null,rang
  };
  const used=slides.map(sceneOf),drawn=kind=>used.some(scene=>scene.items.some(item=>item.type===kind));
  for(const back of new Set(used.map(scene=>scene.back)))names[back]=addMedia(back+'.jpg',artwork.files[back]);
- if(drawn('ring'))names.ring=addMedia('ring.png',artwork.files.ring);
+ for(const [name,ending,needed] of [['litRing','nominee-ring.png',item=>item.turns],['ring','ring.png',item=>item.type==='ring'&&!item.turns],['glint','glint.png',item=>item.type==='glint']])
+  if(used.some(scene=>scene.items.some(needed)))names[name]=addMedia(ending,artwork.files[name]);
  if(drawn('logo'))names.logo=addMedia('logo.png',artwork.files.logo);
  for(const {person} of used.flatMap(scene=>scene.items).filter(item=>item.type==='photo')){
   if(names.photos.has(person.id))continue;
@@ -315,8 +331,12 @@ async function createDeck({slides,neutral=false,media=new Map(),target=null,rang
  const relId=name=>{while(taken.has(name))name+='A';taken.add(name);return name},master=await notesMaster(base,{files,has,add,types,newId:relId});
  const first=highest('slides/slide')+1,firstNotes=highest('notesSlides/notesSlide')+1,last=before?'for the next slide':'to end the show';
  let next=Math.max(255,...target?target.slides.map(slide=>Number(slide.node.getAttribute('id'))):[]);
+ let winnerRing='';   // Painted once, because it is the same for every winner
  for(const [i,slide] of slides.entries()){
-  const part=slideParts(slide,{unit:base.unit,names,hold:slide.hold||0,neutral}),path='slides/slide'+(first+i)+'.xml',notes='notesSlides/notesSlide'+(firstNotes+i)+'.xml',rid=relId('rIdAward'+(i+1));
+  const melts=meltsWith(slide,slides[i+1]),group=slide.kind==='group';
+  if(melts&&!group)winnerRing||=addMedia('winner.jpg',await paintedRings(slide.scene));
+  const painted=!melts?'':group?addMedia('nominees-'+(first+i)+'.jpg',await paintedRings(slide.scene)):winnerRing;
+  const part=slideParts(slide,{unit:base.unit,names,hold:slide.hold||0,neutral,painted}),path='slides/slide'+(first+i)+'.xml',notes='notesSlides/notesSlide'+(firstNotes+i)+'.xml',rid=relId('rIdAward'+(i+1));
   files.set('ppt/'+path,part.xml);
   files.set(relFile('ppt/'+path),relations([{id:'rId1',type:'slideLayout',target:layout},...part.rels,{id:'rId'+(part.rels.length+2),type:'notesSlide',target:'../'+notes}]));
   files.set('ppt/'+notes,notesXml(notesFor(slide,slides[i+1],{loud:part.loud,neutral,last})));

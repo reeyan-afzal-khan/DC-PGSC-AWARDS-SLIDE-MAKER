@@ -18,7 +18,7 @@ const awardDefaults={
  heading:'Nominees',note:'',  // Lines above the photos
  caption:'Award recipient',   // Line above the name when there is no ranking
  places:'',                   // Own names for the places, separated by commas
- lastFirst:false,             // Build up to 1st place
+ order:'',                    // 'up' ends with 1st place, 'down' starts with it. Empty: up for impact factors, down for places
  announcePlaces:true,         // Each nominee slide of a ranked award names its place, "The second-place award goes to…"
  selectedOnly:false,          // Group slide shows the recipients, not every nominee
  only:[],                     // Programmes that can win. Empty means everyone
@@ -187,17 +187,19 @@ function layout(count,style='auto'){
 }
 
 // One round per recipient. A group reveal shows the nominees once, then each recipient in turn.
-// The last person left needs no nominee slide, because everybody already knows who is next.
+// The last person left needs no nominee slide, because everybody already knows who is next. 1st place still gets its announcement.
 function roundsFor(people,ordered,award){
  const seen=new Set(),rounds=[];
  for(const winner of ordered.length?ordered:[null]){
   const remaining=people.filter(person=>!seen.has(person.id));
   if(winner&&!remaining.some(person=>person.id===winner.id))throw Error('Check the selections for '+tabName(award)+' before presenting.');
-  rounds.push({people:remaining,winner,showGroup:!rounds.length||award.reveal!=='group'&&remaining.length>1});
+  rounds.push({people:remaining,winner,showGroup:!rounds.length||award.reveal!=='group'&&(remaining.length>1||buildsUp(award))});
   if(winner)seen.add(winner.id)
  }
  return rounds
 }
-const revealOrder=(ordered,award)=>award.lastFirst&&isRanked(award)?[...ordered].reverse():ordered;
+// Impact factors build up to the highest one, unless the operator chose otherwise.
+const buildsUp=award=>isRanked(award)&&(award.order?award.order==='up':award.select==='papers');
+const revealOrder=(ordered,award)=>buildsUp(award)?[...ordered].reverse():ordered;
 // Seconds between two nominees as they appear. Large groups come in faster.
 const staggerFor=count=>[0,.54,.54,.5,.46,.45,.4,.35,.32,.295,.27][count]??2.7/count;

@@ -13,7 +13,7 @@ Animated nominee and winner slides for award ceremonies, made from an Excel list
 ## Make an event
 
 1. Open the slide maker and select **Play all** to watch the made-up sample event.
-2. Select **Start a new event**. Set its name, awards and style in **Settings**. An award can have one winner, several recipients, ranked places, or a ranking by journal impact factor. A ranked award names each place on its nominee slide, such as “The second-place award goes to…”, and leaves earlier recipients out of the next lineup.
+2. Select **Start a new event**. Set its name, awards and style in **Settings**. An award can have one winner, several recipients, ranked places, or a ranking by journal impact factor. A ranked award names each place on its nominee slide, such as “The second-place award goes to…”, and leaves earlier recipients out of the next lineup. A ranking by impact factor builds up from the lowest place to 1st. **Build up to 1st place** in **Settings > Awards** switches this on or off for any ranked award.
 3. Download the **Blank workbook** from **Settings > Files**, fill it in, then select **Import Excel**.
 4. Drop the photos on the page. They are matched by file name, such as `Jane Smith.jpg`.
 5. Choose the winners and check the wording of each slide.
