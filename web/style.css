@@ -55,9 +55,11 @@ nav small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsi
 .screen{border-radius:8px;overflow:hidden;box-shadow:0 5px 18px #10243717}
 canvas{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#091e2e}
 canvas:fullscreen{height:100vh;background:#000;cursor:none}
+#stage:not(:fullscreen){cursor:pointer}
 .controls{padding:10px 15px;gap:8px}
 .controls button{padding:7px 10px;white-space:nowrap}
-.controls #play{min-width:78px}
+.controls #play{min-width:142px}
+.controls svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
 #again{font:24px/1 Arial}
 #time{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
 #seek{flex:1;min-width:30px;accent-color:var(--gold)}
@@ -122,5 +124,5 @@ legend{padding:0 0 10px}
 @media(max-height:850px){.bar{min-height:55px}.topline{margin:16px 0 14px}h1{font-size:36px}nav{margin-bottom:18px}nav button{padding:9px 13px}.person{padding:6px 9px}.person img{width:37px;height:37px}.controls{padding:7px 12px}.toolrow{margin:9px 0}}
 @media(max-width:1080px){.wrap{width:95%}.columns{gap:20px;grid-template-columns:minmax(0,1fr) 340px}.controls{gap:4px}.controls button{padding:6px}nav button{padding:11px}}
 @media(max-width:940px){.columns{grid-template-columns:1fr}.wrap{width:94%;max-width:770px}.columns aside{grid-row:2}.actions{gap:6px}.bar button{padding:8px}.topline{flex-wrap:wrap}.controls button{padding:7px}}
-@media(max-width:640px){.brand{font-size:20px}.bar{padding:12px 0;flex-wrap:wrap;gap:6px}.bar button{font-size:13px;padding:6px}.topline h1{font-size:33px}.controls{padding:6px}.controls button{font-size:12px}.controls #play{min-width:55px}#again{font-size:18px}#time{display:none}.toolrow .actions{gap:9px}footer{display:block}footer span{display:block;margin-top:8px}dialog{padding:18px}fieldset{grid-template-columns:1fr}.topform{grid-template-columns:98px 1fr;gap:14px}.paper div{grid-template-columns:1fr}}
+@media(max-width:640px){.brand{font-size:20px}.bar{padding:12px 0;flex-wrap:wrap;gap:6px}.bar button{font-size:13px;padding:6px}.topline h1{font-size:33px}.controls{padding:6px;flex-wrap:wrap}.controls button{font-size:12px}.controls #play{min-width:112px}.controls #seek{order:1;flex-basis:100%}#again{font-size:18px}#time{display:none}.toolrow .actions{gap:9px}footer{display:block}footer span{display:block;margin-top:8px}dialog{padding:18px}fieldset{grid-template-columns:1fr}.topform{grid-template-columns:98px 1fr;gap:14px}.paper div{grid-template-columns:1fr}}
 

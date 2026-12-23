@@ -10,7 +10,10 @@ const colourStyles={
  custom:{name:'Own colours'}
 };
 const headingFonts=['Baskerville Old Face','Georgia','Garamond','Cambria','Palatino Linotype','Times New Roman','Segoe UI','Arial'];
-const soft='#fff9ed',warm='#fff7e4';
+const textFonts=['Arial','Calibri','Segoe UI','Tahoma','Trebuchet MS','Verdana','Cambria','Georgia'];
+// A text in a missing font is as wide as in the font that takes its place.
+const isInstalled=name=>['serif','monospace'].some(other=>widthIn('"'+name+'",'+other)!==widthIn(other));
+function widthIn(family){ruler.font='60px '+family;ruler.letterSpacing='0px';return ruler.measureText('Award 2027 & gyWQ').width}
 
 const channels=colour=>[1,3,5].map(i=>parseInt(colour.slice(i,i+2),16));
 const colourOf=rgb=>'#'+rgb.map(v=>Math.round(Math.min(255,Math.max(0,v))).toString(16).padStart(2,'0')).join('');
@@ -28,12 +31,15 @@ function paletteFor(look){
  const light=brightness(channels(base));
  if(light>75)base=blend(base,'#000000',1-75/light);
  const gold=accent===colourStyles.navy.accent,navy=look.style==='navy',white='#ffffff',black='#000000';
+ // The standard small lettering has three light shades. An own colour is the same everywhere.
+ const [soft,warm,title]=look.text===lookDefaults.text?['#fff9ed','#fff7e4','#f3f7fc']:[look.text,look.text,look.text];
  return {base,accent,gold,navy,
   shades:gold?['#fff9cf','#ffe39b','#df9c40']:[blend(accent,white,.7),blend(accent,white,.25),blend(accent,black,.14)],
   stops:gold?[[0,'#dba850'],[21,'#fff2c0'],[37,'#ffeab0'],[55,'#f7d385'],[70,'#d4a050'],[90,'#ffe6a9'],[100,'#fff0c0']]:
    [[0,blend(accent,black,.16)],[21,blend(accent,white,.6)],[37,blend(accent,white,.4)],[55,accent],[70,blend(accent,black,.18)],[90,blend(accent,white,.35)],[100,blend(accent,white,.6)]],
   second:navy?'#b9dbf1':blend(base,white,.78),host:gold?'#f5d28d':blend(accent,white,.3),pale:gold?'#ffe1a1':blend(accent,white,.4),
-  edge:gold?'#eac885':accent,shadow:navy?'#020d1b':blend(base,black,.72)}
+  edge:gold?'#eac885':accent,shadow:navy?'#020d1b':blend(base,black,.72),
+  soft,warm,title,places:['',look.first,look.second,look.third]}
 }
 let palette=paletteFor(lookDefaults);
 
@@ -59,10 +65,11 @@ function recolour(image){
 }
 
 const kitFiles=readArchive(new Blob([decode64(themeKit)]));
-const kitImage=async(name,type)=>{
- const url=URL.createObjectURL(new Blob([await (await kitFiles).bytes(name)],{type}));
+const pictureFrom=async(bytes,type)=>{
+ const url=URL.createObjectURL(new Blob([bytes],{type}));
  try{return await loadImage(url)}finally{URL.revokeObjectURL(url)}
 };
+const kitImage=async(name,type)=>pictureFrom(await (await kitFiles).bytes(name),type);
 const canvasBytes=(canvas,type,quality)=>new Promise((done,fail)=>canvas.toBlob(async blob=>
  blob?done(new Uint8Array(await blob.arrayBuffer())):fail(Error('The browser could not save the artwork. Try again.')),type,quality));
 // Draw a picture or video so that it fills the area without stretching.
@@ -74,7 +81,7 @@ function cover(c,image,w,h){
 // Everything the slides draw that is not text or a portrait.
 const artwork={sky:null,ribbons:null,ring:null,litRing:null,glint:null,logo:null,files:{}};
 // A glint is a star of light on a gold ring. Its size, and its distance from the centre, as a share of the ring picture.
-const glintSize=200/720,glintOrbit=276.1/720;
+const glintSize=200/720,glintOrbit=276.1/720,litGlints=[311.7,153.7];   // Where a nominee's ring carries its two, in degrees
 let artworkRun=0;
 async function prepareArtwork(){
  const run=++artworkRun,look=model.look;
@@ -85,7 +92,7 @@ async function prepareArtwork(){
  // A nominee's ring carries its two glints along as it turns. On a winner's ring they move by themselves.
  next.litRing=canvasOf(ring.width,ring.height,(c,w)=>{
   c.drawImage(next.ring,0,0);
-  for(const degrees of [311.7,153.7]){
+  for(const degrees of litGlints){
    const angle=degrees*Math.PI/180,side=w*glintSize;
    c.drawImage(next.glint,w*(.5+glintOrbit*Math.sin(angle))-side/2,w*(.5-glintOrbit*Math.cos(angle))-side/2,side,side)
   }
@@ -100,6 +107,8 @@ async function prepareArtwork(){
  next.files.litRing=await canvasBytes(next.litRing,'image/png');
  next.files.logo=next.logo&&await canvasBytes(next.logo,'image/png');
  next.files.note=await canvasBytes(noteIcon(),'image/png');
+ // These two are drawn much smaller than they are. A browser scales a picture down cleanly, but not a canvas.
+ for(const name of ['litRing','logo'])if(next[name])next[name]=await pictureFrom(next.files[name],'image/png');
  if(run!==artworkRun)return false;   // A newer choice is already on its way
  Object.assign(artwork,next);letterCache.clear();return true
 }

@@ -81,27 +81,35 @@ function listFrom(evidence){
 
 const listOf=(person,award)=>person.entries[award.id]?.list??person.entries[award.id]?.found?.list??'';
 const countLines=text=>(text||'').split('\n').filter(line=>line.trim()).length;
-const rowPitch=1.22,listTop=224,listHeight=400,listWidth=608;
+const rowPitch=1.22;
 const pageCache=new WeakMap();
+// Where the list stands, and the two lines above it. Those start at the same height, whatever their size.
+function listArea(award,set){
+ const {spot,left,shift,room}=stageFor(award,set),title=48*(set.pageTitle/100-1),line=22*(set.pageAward/100-1),top=224+(title+line)*.76;
+ // "Aside" is the room from the middle of the portrait to the list. The name below a small portrait needs some of it.
+ const start=126+shift,aside=left?start-60-spot.x:spot.x-start-608-room,spare=Math.max(0,215-aside);
+ return {left:left?start+spare:start,width:608+room-spare,aside:aside+spare,top,height:624-top,title:141+title*.38,award:188+title*.76+line*.38}
+}
 // Fit the list on as few slides as possible and spread the items evenly. A work stays with its venue.
 function achievementPages(person,award){
- const works=listOf(person,award).split(/\r?\n/).map(line=>line.trim()).filter(Boolean),key=JSON.stringify([works,award.id,palette.second]);
+ const works=listOf(person,award).split(/\r?\n/).map(line=>line.trim()).filter(Boolean),set=tuned(award),area=listArea(award,set);
+ const key=JSON.stringify([works,award.id,area,set.list,set.venue,set.itemGap,model.look.textFont,palette.soft,palette.second]);
  if(!pageCache.has(person))pageCache.set(person,new Map());
  const cache=pageCache.get(person),cached=cache.get(award.id);
  if(cached?.key===key)return cached.pages;
- const few=works.length<=3,large=few?27:24,small=few?20:18,sans={sans:true},blocks=[];
+ const few=works.length<=3,large=scaled(few?27:24,set.list),small=scaled(few?20:18,set.venue),sans={sans:true},blocks=[];
  works.forEach((work,index)=>{
   const [title,...venue]=work.split(' — ');
-  const rows=[...wrapText(title,listWidth,large,sans).map(text=>({text,px:large,color:soft})),
-   ...wrapText(venue.join(' — '),listWidth,small,sans).map(text=>({text,px:small,color:palette.second}))];
+  const rows=[...wrapText(title,area.width,large,sans).map(text=>({text,px:large,color:palette.soft})),
+   ...wrapText(venue.join(' — '),area.width,small,sans).map(text=>({text,px:small,color:palette.second}))];
   let block=null;
   for(const row of rows){
    const height=row.px*rowPitch;
-   if(!block||block.h+height>listHeight){block={index,first:!block,rows:[],h:0};blocks.push(block)}
+   if(!block||block.h+height>area.height){block={index,first:!block,rows:[],h:0};blocks.push(block)}
    block.rows.push(row);block.h+=height
   }
   // Whole paragraphs for PowerPoint, unless the entry runs over two slides
-  if(block.first)block.flow=[{text:title,px:large,color:soft},...venue.length?[{text:venue.join(' — '),px:small,color:palette.second}]:[]]
+  if(block.first)block.flow=[{text:title,px:large,color:palette.soft},...venue.length?[{text:venue.join(' — '),px:small,color:palette.second}]:[]]
  });
  // Fewest pages first, then similar heights so the last page is not nearly empty.
  const plan=[{cost:0}];
@@ -109,18 +117,18 @@ function achievementPages(person,award){
   let used=0;
   for(let from=end-1;from>=Math.max(0,end-6);from--){
    used+=blocks[from].h+(from<end-1?16:0);
-   if(used>listHeight)break;
-   const cost=plan[from].cost+1e6+(listHeight-used)**2;
+   if(used>area.height)break;
+   const cost=plan[from].cost+1e6+(area.height-used)**2;
    if(!plan[end]||cost<plan[end].cost)plan[end]={cost,from}
   }
  }
  const sets=[];
  for(let end=blocks.length;end>0;end=plan[end].from)sets.unshift(blocks.slice(plan[end].from,end));
- const pages=sets.map((set,i)=>{
-  const height=set.reduce((sum,block)=>sum+block.h,0),gap=set.length>1?Math.min(44,(listHeight-height)/(set.length-1)):0;
-  let y=listTop+(listHeight-height-gap*(set.length-1))*.37;
-  const placed=set.map(block=>{const item={...block,y};y+=block.h+gap;return item});
-  return {number:i+1,total:sets.length,blocks:placed,items:set.map(block=>block.index+1)}
+ const pages=sets.map((blocks,i)=>{
+  const height=blocks.reduce((sum,block)=>sum+block.h,0),gap=blocks.length>1?Math.min(set.itemGap,(area.height-height)/(blocks.length-1)):0;
+  let y=area.top+(area.height-height-gap*(blocks.length-1))*.37;
+  const placed=blocks.map(block=>{const item={...block,y};y+=block.h+gap;return item});
+  return {number:i+1,total:sets.length,blocks:placed,items:blocks.map(block=>block.index+1)}
  });
  cache.set(award.id,{key,pages});return pages
 }

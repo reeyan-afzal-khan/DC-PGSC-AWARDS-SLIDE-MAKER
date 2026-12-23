@@ -15,7 +15,7 @@
 <button id="drawTab" aria-pressed="false" aria-controls="luckyDraw"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/><path d="M12 2v8m0 4v8M3.34 7l6.93 4m3.46 2 6.93 4M3.34 17l6.93-4m3.46-2 6.93-4"/></svg>Lucky draw</button>
 </div>
 <div class="actions" id="awardActions"><button id="openSettings">Settings</button><button id="load">Load setup</button><button id="save">Save setup</button><button id="upload" class="gold">Import Excel</button></div>
-<div class="actions" id="drawActions" hidden><button id="drawReset">Reset draw</button><button class="gold" id="drawFull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>Full screen</button></div>
+<div class="actions" id="drawActions" hidden><button id="drawReset">Reset draw</button><button id="drawOptions" aria-expanded="false" aria-controls="drawSettings">Settings</button><button class="gold" id="drawFull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>Full screen</button></div>
 </div></header>
 <main class="wrap">
 <div id="awardEditor">
@@ -27,19 +27,19 @@
 <details id="warnings" hidden><summary></summary><ul></ul></details>
 <nav id="tabs" aria-label="Awards"></nav>
 <section id="displayOptions" aria-label="Presentation options">
-<label>Layout<select id="layoutMode"><option value="auto">Automatic</option><option value="one">One row</option><option value="two">Two rows</option></select></label>
+<label>Layout<select id="layoutMode"><option value="auto">Automatic</option><option value="one">One row</option><option value="two">Two rows</option><option value="three">Three rows</option></select></label>
 <label>Nominee order<select id="orderMode"><option value="roster">Workbook</option><option value="az">A–Z</option><option value="shuffle">Shuffled</option></select></label>
 <button id="reshuffle" class="outline" title="Shuffle nominee positions again" hidden>Shuffle again</button>
 <label>Nominee slide<select id="lead"><option value="0">Wait for presenter</option><option value="8">8 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option></select></label>
 <label>After each winner<select id="walk"><option value="0">Wait for presenter</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option><option value="90">90 seconds</option><option value="120">2 minutes</option></select></label>
 <label>Speed<select id="rate"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
-<button class="link" id="resetView">Reset</button>
+<span class="actions"><button class="link" id="moreView">Adjust sizes and timing</button><button class="link" id="resetView">Reset</button></span>
 </section>
 <div class="columns">
 <div>
 <section class="screen">
 <canvas id="stage" width="1920" height="1080" aria-label="Slide preview"></canvas>
-<div class="controls"><button class="gold" id="play">Play</button><button id="again" title="Restart" aria-label="Restart">↺</button><input id="seek" type="range" min="0" step=".02" value="0" max="19" aria-label="Playback position"><output id="time">0:00</output><button id="audio" hidden>Mute</button><button id="present">Full screen</button></div>
+<div class="controls"><button class="gold" id="play">Play</button><button id="pause" title="Pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14"/></svg></button><button id="again" title="Restart" aria-label="Restart">↺</button><input id="seek" type="range" min="0" step=".02" value="0" max="19" aria-label="Playback position"><output id="time">0:00</output><button id="audio" hidden>Mute</button><button id="present">Full screen</button></div>
 </section>
 <div class="toolrow"><div class="actions"><button id="first" class="link">Nominees</button><button id="seeResearch" class="link" hidden>Achievements</button><button id="next" class="link">Next award →</button></div><div class="actions">
 <button id="record" class="link">Save video</button><button id="pair" class="link">Save this award</button></div></div>
@@ -117,6 +117,11 @@
 <ol id="drawList"></ol>
 <div class="drawTools"><button class="link" id="drawDownload" title="CSV includes names, selected identifiers and draw times">Download winners</button><button class="link" id="drawClear">Clear list</button></div>
 </aside>
+<aside class="drawPanel" id="drawSettings" aria-label="Settings of the lucky draw" hidden>
+<div class="drawSource"><h2>Settings</h2><button class="outline" id="drawTry" title="Nobody wins, and nothing is saved">Try a spin</button></div>
+<div id="drawRows"></div>
+<div class="drawTools"><small>Saved in this browser</small><button class="link" id="drawStandard">Reset all</button></div>
+</aside>
 </div>
 <footer><span id="drawPrivacy">Draws are saved separately from nominations in this browser.</span><button class="link" id="drawTemplate">Download draw template (.xlsx)</button></footer>
 </section>
@@ -177,14 +182,18 @@
 
 <dialog id="settings" aria-labelledby="settingsTitle">
 <div class="heading"><h2 id="settingsTitle">Settings</h2><button class="dark" id="closeSettings">Done</button></div>
-<div id="settingPages"><button data-page="event">Event</button><button data-page="awards">Awards</button><button data-page="style">Style</button><button data-page="media">Music and video</button><button data-page="files">Files</button></div>
+<div id="settingPages"><button data-page="event">Event</button><button data-page="awards">Awards</button><button data-page="style">Style</button><button data-page="layout">Layout</button><button data-page="animation">Animation</button><button data-page="media">Music and video</button><button data-page="files">Files</button></div>
 <p id="settingsNote" role="status" hidden></p>
+<canvas id="smallStage" width="960" height="540" data-for="style layout animation" aria-label="Slide preview" hidden></canvas>
 <section data-for="event">
 <label>Event label<input data-model="event" maxlength="40" placeholder="Staff Awards 2027"><small>Top right of every slide</small></label>
 <label>Department or organisation<input data-model="organisation" maxlength="80"><small>Beside the winner’s programme or role</small></label>
-<label>Announcement<input data-model="cue" maxlength="60"><small>Shown just before each winner. A ranked award can name the place instead, under Awards.</small></label>
+<label>Announcement<input data-model="cue" maxlength="60"><small>Shown on a nominee slide, just before the winner. A ranked award can name the place instead, under Awards.</small></label>
 <fieldset class="titles" data-title="opening"><label class="check"><input type="checkbox"> Opening slide</label><input data-part="title" maxlength="80" placeholder="Title" aria-label="Opening, title"><input data-part="text" maxlength="160" placeholder="Line below the title" aria-label="Opening, line below"><input data-part="small" maxlength="80" placeholder="Small line at the bottom" aria-label="Opening, small line"></fieldset>
 <fieldset class="titles" data-title="closing"><label class="check"><input type="checkbox"> Closing slide</label><input data-part="title" maxlength="80" placeholder="Title" aria-label="Closing, title"><input data-part="text" maxlength="160" placeholder="Line below the title" aria-label="Closing, line below"><input data-part="small" maxlength="80" placeholder="Small line at the bottom" aria-label="Closing, small line"></fieldset>
+<details class="titles"><summary>Standard phrases</summary>
+<p>Words that the slides add by themselves. An empty field uses the standard.</p>
+<div id="phraseRows"></div></details>
 </section>
 <section data-for="awards">
 <p>Awards are presented in this order. Select one to change it.</p>
@@ -195,12 +204,14 @@
 <div class="pairs"><label>Short name<input data-award="label" maxlength="30"><small>For its tab</small></label>
 <label>Workbook column<input data-award="column" maxlength="80"><small>Heading in your Excel file</small></label></div>
 <label>Who receives it<select data-award="select"></select></label>
-<label>Reveal<select data-award="reveal"></select></label>
 <div class="pairs" data-when="papers"><label>Journal indexing<select data-award="index"><option value="q1">Web of Science Q1 only</option><option value="wos">Any Web of Science journal</option><option value="any">Any journal</option></select></label>
 <label>Impact factor<span class="joined"><select data-award="strict" aria-label="Comparison"><option value="true">above</option><option value="false">at least</option></select><input data-award="minimum" type="number" min="0" step="0.1" aria-label="Minimum impact factor"></span></label></div>
 <label class="check" data-when="ranked"><input type="checkbox" data-award="order"> Build up to 1st place <small>The lowest place is revealed first</small></label>
-<label class="check" data-when="lineups"><input type="checkbox" data-award="announcePlaces"> Name the place on each nominee slide <small>“The second-place award goes to…”</small></label>
-<label class="check" data-when="group"><input type="checkbox" data-award="selectedOnly"> Show only the recipients on the group slide</label>
+<label class="check"><input type="checkbox" data-award="reveal"> Announce each winner first <small>“And the award goes to…”</small></label>
+<label class="check" data-when="places"><input type="checkbox" data-award="announcePlaces"> Name the place <small>“The second-place award goes to…”</small></label>
+<label class="check" data-when="several"><input type="checkbox" data-award="selectedOnly"> Show only the recipients on the nominee slides</label>
+<label class="check" data-when="several"><input type="checkbox" data-award="again"> Show the remaining nominees again after each winner</label>
+<label class="check" data-when="again"><input type="checkbox" data-award="lastAgain"> Also when only one is left <small>Otherwise the last winner follows directly</small></label>
 <label class="check"><input type="checkbox" data-award="pages"> Add achievement slides after the winner</label>
 <label data-when="pages">Title of the achievement slides<input data-award="pagesTitle" maxlength="60"></label>
 <details><summary>Music</summary>
@@ -214,6 +225,7 @@
 <label>Small note below the heading<input data-award="note" maxlength="90"></label>
 <label data-when="plain">Line above the winner’s name<input data-award="caption" maxlength="60"></label>
 <label data-when="ranked">Own names for the places<input data-award="places" maxlength="160" placeholder="Gold, Silver, Bronze"></label>
+<label>Line below the winner’s name<input data-award="below" maxlength="120"><small id="belowHelp"></small></label>
 <label>Programmes or roles that can win<input data-award="only" maxlength="160" placeholder="Everyone"><small>Separate with commas. Awards with the same workbook column can split it, for example MSc and PhD.</small></label></details>
 <div class="actions"><button class="link" id="copyAward">Duplicate</button><button class="link danger" id="dropAward">Delete this award</button></div>
 </div>
@@ -221,26 +233,41 @@
 <section data-for="style">
 <div id="swatches" role="radiogroup" aria-label="Colours"></div>
 <div class="pairs" id="ownColours"><label>Background colour<input type="color" data-look="base"></label><label>Accent colour<input type="color" data-look="accent"></label></div>
-<label>Heading font<select data-look="font"></select></label>
+<div class="pairs"><label>Heading font<select data-font="font"></select><input data-look="font" maxlength="60" placeholder="Name of the font" aria-label="Other heading font" hidden></label>
+<label>Text font<select data-font="textFont"></select><input data-look="textFont" maxlength="60" placeholder="Name of the font" aria-label="Other text font" hidden></label></div>
+<p id="fontNote" hidden></p>
+<div class="pairs" id="textColours"><label>Text colour<input type="color" data-look="text"></label><label>1st place<input type="color" data-look="first"></label><label>2nd place<input type="color" data-look="second"></label><label>3rd place<input type="color" data-look="third"></label></div>
+<button class="link" id="resetColours">Standard text colours</button>
 <div class="item"><div><b>Background picture</b><small id="backgroundName">Standard background</small></div><div class="actions"><button class="outline" id="chooseBackground">Choose</button><button class="link" id="clearBackground">Remove</button></div></div>
 <label id="shadeRow">Darken the picture<input type="range" data-look="shade" min="0" max="90"></label>
 <div class="item"><div><b>Logo</b><small id="logoName">No logo</small></div><div class="actions"><button class="outline" id="chooseLogo">Choose</button><button class="link" id="clearLogo">Remove</button></div></div>
 <label id="logoRow">Logo colours<select data-look="logoStyle"><option value="original">Original</option><option value="white">All white</option><option value="panel">On a white panel</option></select></label>
 </section>
+<section data-for="layout animation" id="tuning">
+<div class="pairs"><label>Award in the preview<select id="tuneAward"></select></label><label>Changes apply to<select id="tuneScope"><option value="">Every award</option><option value="one">Only this award</option></select></label></div>
+<div id="tuneGroups" role="group" aria-label="Part to adjust"></div>
+<p id="tuneNote" role="status" hidden></p>
+<div id="tuneRows"></div>
+<div class="actions" id="tuneResets"><button class="link" id="resetGroup"></button><button class="link" id="resetPage"></button></div>
+<div class="formEnd" id="tuneBar"><div class="actions"><button id="tuneLast" title="Slide before" aria-label="Slide before">‹</button><output id="tuneSlide"></output><button id="tuneNext" title="Next slide" aria-label="Next slide">›</button><button class="outline" id="tunePlay">Play</button></div>
+<div class="actions"><button class="link" id="tuneCompare" aria-pressed="false">Compare with standard</button><button class="link" id="tuneUndo">Undo</button></div></div>
+</section>
 <section data-for="media">
 <label class="check"><input type="checkbox" data-look="moving"> Moving background <small>With the standard navy background</small></label>
 <h3>Your own files</h3>
-<p>Optional. Music starts with each slide and repeats. Press → once to fade it and hold the slide, and again for the next one. The winner’s music also plays on the opening and closing slides. An award can have its own music under Awards.</p>
+<p>Optional, and one track is enough: it plays on from slide to slide, through every reveal. If the winner has another track, that one takes over as the winner appears. It also plays on the opening and closing slides. An award can have its own music under Awards.</p>
 <p>These files stay in this browser and go into exported PowerPoint files, but not into saved setups.</p>
 <div class="item" data-clip="music"><div><b>Music for the nominees</b><small></small></div><div class="actions"><button class="outline">Choose</button><button class="link">Remove</button></div></div>
 <div class="item" data-clip="winnerMusic"><div><b>Music for the winner</b><small></small></div><div class="actions"><button class="outline">Choose</button><button class="link">Remove</button></div></div>
 <div class="item" data-clip="film"><div><b>Video behind the winner</b><small></small></div><div class="actions"><button class="outline">Choose</button><button class="link">Remove</button></div></div>
 <label class="check"><input type="checkbox" data-look="filmRing"> The video already has a ring around the photo</label>
+<h3>Volume</h3>
+<div id="soundRows"></div>
 </section>
 <section data-for="files">
-<div class="item"><div><b>Template for future events</b><small>Awards, wording and style, without nominees</small></div><button class="outline" id="saveTemplate">Save</button></div>
+<div class="item"><div><b>Template for future events</b><small>Awards, wording, style, layout and timing, without nominees</small></div><button class="outline" id="saveTemplate">Save</button></div>
 <div class="item"><div><b>Blank workbook</b><small>An Excel file with one column for each award</small></div><button class="outline" id="saveBlank">Download</button></div>
-<div class="item"><div><b>Clear nominees</b><small>Keep the awards and style</small></div><button class="outline" id="clearPeople">Clear</button></div>
+<div class="item"><div><b>Clear nominees</b><small>Keep everything else</small></div><button class="outline" id="clearPeople">Clear</button></div>
 <div class="item"><div><b>New event</b><small>Start with one empty award</small></div><button class="outline" id="startOver">Start</button></div>
 <div class="item"><div><b>Sample event</b><small>Made-up nominees for trying the tool</small></div><button class="outline" id="openSample">Open</button></div>
 </section>
@@ -280,7 +307,7 @@
 <input type="file" id="setup" hidden accept=".json"><input type="file" id="photo" hidden accept="image/*"><input type="file" id="batch" hidden multiple accept="image/*">
 <input type="file" id="template" hidden accept=".pptx"><input type="file" id="orderFile" hidden accept=".pptx"><input type="file" id="backgroundFile" hidden accept="image/*"><input type="file" id="logoFile" hidden accept="image/*">
 <input type="file" id="clipFile" hidden>
-<script src="office.js"></script><script src="theme.js"></script><script src="rules.js"></script><script src="model.js"></script><script src="look.js"></script><script src="media.js"></script><script src="scene.js"></script>
-<script src="workbook.js"></script><script src="achievements.js"></script><script src="slides.js"></script><script src="show.js"></script><script src="editor.js"></script><script src="settings.js"></script>
+<script src="office.js"></script><script src="theme.js"></script><script src="rules.js"></script><script src="tune.js"></script><script src="model.js"></script><script src="look.js"></script><script src="media.js"></script><script src="scene.js"></script>
+<script src="workbook.js"></script><script src="achievements.js"></script><script src="slides.js"></script><script src="show.js"></script><script src="editor.js"></script><script src="settings.js"></script><script src="tuning.js"></script>
 <script src="draw.js"></script><script src="wheel.js"></script><script src="confetti.js"></script><script src="effects.js"></script><script src="lucky.js"></script>
 </body></html>

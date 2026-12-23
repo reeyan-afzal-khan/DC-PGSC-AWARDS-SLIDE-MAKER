@@ -1,4 +1,5 @@
 :root{background:#f9f8f4;--navy:#0a2c45;--muted:#506579;--line:#d2d9dd;--gold:#ecc779}
+@media(prefers-reduced-motion:no-preference){:root{scroll-behavior:smooth}}
 header{border-bottom-color:#b49555}
 .bar{min-height:65px}.brand{font-size:26px}
 .topline{margin:21px 0 14px}
@@ -37,9 +38,8 @@ aside{min-width:0}
 #displayOptions select{padding:7px 9px;font-size:14px;width:auto;margin:0;cursor:pointer}
 #displayOptions button{font-size:13px}
 #reshuffle{padding:7px 10px}
-#resetView{margin-left:auto}
 #play{white-space:nowrap}
-@media(max-width:920px){#displayOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#displayOptions label{display:block}#displayOptions select{display:block;width:100%;margin-top:4px}#reshuffle{grid-row:3}#resetView{grid-row:3;grid-column:2}}
+@media(max-width:920px){#displayOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#displayOptions label{display:block}#displayOptions select{display:block;width:100%;margin-top:4px}#reshuffle{order:1;align-self:end}#displayOptions .actions{order:2;grid-column:2;align-self:end}}
 @media(max-height:820px) and (min-width:941px){.topline{margin:10px 0 9px}#displayOptions{margin-bottom:10px}#rosterBar{margin-bottom:6px}#warnings{margin-bottom:9px}#tabs{margin-bottom:8px}.topline h1{font-size:31px}.screen{max-width:min(100%,calc((100vh - 92px)*1.7778))}}
 #timing .heading{justify-content:flex-start;gap:14px;flex-wrap:wrap}
 #timing select,#ranking select{width:auto;font-size:14px;padding:6px 10px;cursor:pointer}
@@ -147,6 +147,49 @@ input[type=color]{display:block;width:100%;height:40px;padding:3px;border:1px so
 #match .check input,#deck .check input{margin-top:2px}
 #deck .pairs,#insertRow{display:grid;margin-left:26px}
 #deck .pairs label,#insertRow{min-width:0}
+/* Settings > Layout and Animation */
+#smallStage{display:none}
+@media(max-width:940px){#smallStage{display:block;position:sticky;top:-24px;z-index:1;margin:10px 0;border-radius:6px}}
+#settings #tuning .pairs label{margin:9px 0}
+#tuneGroups{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 11px}
+#tuneGroups button{padding:6px 11px;font-size:13px;font-weight:500;border-color:var(--line)}
+#tuneGroups [aria-pressed=true]{background:#fff4d9;border-color:#d9b468}
+#tuneGroups .changed:after{content:"";display:inline-block;width:6px;height:6px;margin:0 0 2px 7px;border-radius:50%;background:#b98834}
+#tuneNote{color:#155c58;background:#e1f0eb;padding:7px 12px;border-radius:5px}
+#tuning,#soundRows{container-type:inline-size}
+.tuneRow{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 86px 28px;align-items:center;gap:1px 10px;padding:6px 0;border-top:1px solid #e6eaec;font-size:13.5px}
+:is(#settings,#drawRows) .tuneRow label{margin:0;font-size:13.5px;font-weight:400}
+.tuneRow small{grid-column:1/-1;font-size:12.5px;line-height:1.35}
+.tuneRow small:empty{display:none}
+.tuneRow small .link{font-size:12.5px;padding:0}
+.tuneRow :is(select,input:not([type])){grid-column:2/4;margin:0;padding:5px 7px;font-size:13.5px}
+.tuneRow input[type=checkbox]{grid-column:3;justify-self:end;margin-right:19px}
+.tuneRow input[type=range]{margin:0}
+.tuneNumber{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12.5px}
+.tuneNumber input[type=number]{width:62px;padding:4px 5px;font-size:13.5px;color:var(--navy)}
+.tuneBack{width:28px;height:28px;padding:0;font:18px/1 Arial}
+.tuneBack:disabled{visibility:hidden}
+@container (max-width:405px){
+ .tuneRow{grid-template-columns:minmax(0,1fr) 86px 28px;gap:3px 8px}
+ .tuneRow input[type=range]{grid-area:2/1/3/4}
+ .tuneRow small{grid-row:auto}
+ .tuneRow :is(select,input:not([type])){grid-area:2/1/3/4}
+ .tuneRow input[type=checkbox]{grid-column:2}
+ .tuneBack{grid-area:1/3}
+ .tuneNumber{grid-area:1/2}
+}
+#tuneResets{gap:4px 20px;margin-top:11px}
+#tuneResets .link,#tuneBar .link{font-size:13px}
+#tuneBar{flex-wrap:wrap;gap:6px 14px;padding:10px 0;margin-top:12px;z-index:1}
+#tuneBar .actions{gap:6px}
+#tuneBar .actions:last-child{gap:16px}
+#tuneBar button:not(.link){padding:4px 11px;font-size:13.5px}
+#tuneSlide{font-size:13px;min-width:84px;text-align:center;font-variant-numeric:tabular-nums}
+#tuneCompare[aria-pressed=true]{background:#fff4d9;color:#815d1e}
+#settings .pairs input[data-look]:not([type]){margin-top:6px}
+#textColours{grid-template-columns:repeat(4,1fr)}
+#fontNote{color:#86622f}
+#displayOptions .actions{margin-left:auto;gap:16px}
 @media(max-width:560px){#swatches{grid-template-columns:repeat(3,1fr)}#cropRow{grid-template-columns:1fr}.pairs{grid-template-columns:1fr;gap:0}}
 .exportLinks{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:13px}
 .exportLinks #winnersList{margin-top:0}

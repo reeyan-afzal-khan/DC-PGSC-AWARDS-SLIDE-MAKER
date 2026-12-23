@@ -16,45 +16,48 @@ function fillXml(colour){
  return '<a:gradFill><a:gsLst>'+palette.stops.map(([at,shade])=>'<a:gs pos="'+at*1000+'">'+colourXml(shade)+'</a:gs>').join('')+'</a:gsLst><a:lin ang="5400000"/></a:gradFill>'
 }
 
-// Animation. Automatic effects start with the slide and wait for their own delay. The others wait for the presenter.
-function timingXml({effects,press,media}){
- if(!effects.length&&!media.length)return '';
+// Animation. Everything starts with the slide and waits for its own delay, so the presenter only presses to move on.
+function timingXml({effects,media}){
+ if(!effects.length)return '';
  let last=2;const id=()=>++last,ms=s=>Math.max(1,Math.round(s*1000)),shape=spid=>'<p:tgtEl><p:spTgt spid="'+spid+'"/></p:tgtEl>';
  const visible=(spid,value,delay)=>'<p:set><p:cBhvr><p:cTn id="'+id()+'" dur="1" fill="hold"><p:stCondLst><p:cond delay="'+delay+'"/></p:stCondLst></p:cTn>'+shape(spid)+
   '<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="'+value+'"/></p:to></p:set>';
  const dissolve=(spid,way,length)=>'<p:animEffect transition="'+way+'" filter="fade"><p:cBhvr><p:cTn id="'+id()+'" dur="'+ms(length)+'"/>'+shape(spid)+'</p:cBhvr></p:animEffect>';
- const call=(e,command)=>'<p:cmd type="call" cmd="'+command+'"><p:cBhvr><p:cTn id="'+id()+'" dur="1" fill="hold"/>'+shape(e.spid)+'</p:cBhvr></p:cmd>';
  // Move a shape by a formula, in which $ runs from 0 to 1 and #ppt_x is the place of the shape on the slide.
  const move=(e,name,formula)=>'<p:anim calcmode="lin" valueType="num"><p:cBhvr><p:cTn id="'+id()+'" dur="'+ms(e.length)+'" fill="hold"/>'+shape(e.spid)+'<p:attrNameLst><p:attrName>'+name+'</p:attrName></p:attrNameLst></p:cBhvr>'+
   '<p:tavLst><p:tav tm="0" fmla="#'+name+formula+'"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="1"/></p:val></p:tav></p:tavLst></p:anim>';
+ // Let a shape grow from a part of its size to all of it.
+ const widen=(e,name)=>'<p:anim calcmode="lin" valueType="num"><p:cBhvr><p:cTn id="'+id()+'" dur="'+ms(e.length)+'" decel="100000" fill="hold"/>'+shape(e.spid)+'<p:attrNameLst><p:attrName>'+name+'</p:attrName></p:attrNameLst></p:cBhvr>'+
+  '<p:tavLst><p:tav tm="0"><p:val><p:strVal val="#'+name+'*'+e.size[0]+'"/></p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="#'+name+'"/></p:val></p:tav></p:tavLst></p:anim>';
  const number=v=>(v<0?'-':'+')+Math.abs(v).toFixed(5);
  const kinds={
   entrance:{preset:10,type:'entr',body:e=>visible(e.spid,'visible',0)+dissolve(e.spid,'in',e.length)},
+  zoom:{preset:53,way:16,type:'entr',body:e=>visible(e.spid,'visible',0)+widen(e,'ppt_w')+widen(e,'ppt_h')+dissolve(e.spid,'in',e.length)},
+  swell:{preset:6,type:'emph',body:e=>'<p:animScale><p:cBhvr><p:cTn id="'+id()+'" dur="'+ms(e.length)+'" decel="100000" fill="hold"/>'+shape(e.spid)+'</p:cBhvr><p:by x="'+Math.round(e.size[1]*100000)+'" y="'+Math.round(e.size[1]*100000)+'"/></p:animScale>'},
   exit:{preset:10,type:'exit',body:e=>dissolve(e.spid,'out',e.length)+visible(e.spid,'hidden',ms(e.length)-1)},
-  spin:{preset:8,type:'emph',body:e=>'<p:animRot by="'+Math.round((e.turns||1)*21600000)+'"><p:cBhvr><p:cTn id="'+id()+'" dur="'+ms(e.length)+'" fill="hold"/>'+shape(e.spid)+'<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst></p:cBhvr></p:animRot>'},
+  spin:{preset:8,type:'emph',body:e=>'<p:animRot by="21600000"><p:cBhvr><p:cTn id="'+id()+'" dur="'+ms(e.length)+'" fill="hold"/>'+shape(e.spid)+'<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst></p:cBhvr></p:animRot>'},
   // A glint glides along its ring and back.
   glide:{preset:0,type:'emph',body:({item,...e})=>{
-   const r=ringSide(item.d)*glintOrbit,rest=glintAngle(item,0)*radians,angle='('+(item.at*radians).toFixed(5)+number(item.sway*radians)+'*sin('+((e.turns||1)*2*Math.PI).toFixed(5)+'*$'+number(item.lag*radians)+'))';
+   const r=ringSide(item.d)*glintOrbit,rest=glintAngle(item,0)*radians,angle='('+(item.at*radians).toFixed(5)+number(item.sway*radians)+'*sin('+(2*Math.PI).toFixed(5)+'*$'+number(item.lag*radians)+'))';
    return move(e,'ppt_x','+'+(r/1280).toFixed(5)+'*(sin'+angle+number(-Math.sin(rest))+')')+move(e,'ppt_y','-'+(r/720).toFixed(5)+'*(cos'+angle+number(-Math.cos(rest))+')')
   }},
-  play:{preset:1,type:'mediacall',body:e=>call(e,'playFrom(0.0)')},
-  stop:{preset:3,type:'mediacall',body:e=>call(e,'stop')}
+  play:{preset:1,type:'mediacall',body:e=>'<p:cmd type="call" cmd="playFrom(0.0)"><p:cBhvr><p:cTn id="'+id()+'" dur="1" fill="hold"/>'+shape(e.spid)+'</p:cBhvr></p:cmd>'}
  };
- const effect=(e,first='withEffect')=>{
+ const effect=e=>{
   const kind=kinds[e.kind];
-  return '<p:par><p:cTn id="'+id()+'" presetID="'+kind.preset+'" presetClass="'+kind.type+'" presetSubtype="0"'+(e.endless?' repeatCount="indefinite"':'')+' fill="hold"'+(e.group==null?'':' grpId="'+e.group+'"')+' nodeType="'+first+'">'+
+  return '<p:par><p:cTn id="'+id()+'" presetID="'+kind.preset+'" presetClass="'+kind.type+'" presetSubtype="'+(kind.way||0)+'"'+(e.endless?' repeatCount="indefinite"':'')+' fill="hold"'+(e.group==null?'':' grpId="'+e.group+'"')+' nodeType="withEffect">'+
    '<p:stCondLst><p:cond delay="'+Math.round((e.delay||0)*1000)+'"/></p:stCondLst><p:childTnLst>'+kind.body(e)+'</p:childTnLst></p:cTn></p:par>'
  };
- // One group for everything that runs by itself, and one for the presenter's press.
- const group=(automatic,list)=>'<p:par><p:cTn id="'+id()+'" fill="hold"><p:stCondLst><p:cond delay="indefinite"/>'+(automatic?'<p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond>':'')+'</p:stCondLst><p:childTnLst><p:par><p:cTn id="'+id()+'" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'+
-  list.map((e,i)=>effect(e,automatic||i?'withEffect':'clickEffect')).join('')+'</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>';
- const steps=group(true,effects)+(press.length?group(false,press):'');
- const nodes=media.map(({kind,spid,level})=>kind==='video'?
+ const steps='<p:par><p:cTn id="'+id()+'" fill="hold"><p:stCondLst><p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst><p:par><p:cTn id="'+id()+'" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'+
+  effects.map(effect).join('')+'</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>';
+ const nodes=media.map(({kind,spid,level,slides})=>kind==='video'?
   '<p:video><p:cMediaNode mute="1"><p:cTn id="'+id()+'" repeatCount="indefinite" fill="hold" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn>'+shape(spid)+'</p:cMediaNode></p:video>':
-  '<p:audio><p:cMediaNode vol="'+level+'" showWhenStopped="0"><p:cTn id="'+id()+'" repeatCount="indefinite" fill="hold" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:endCondLst><p:cond evt="onStopAudio" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:endCondLst></p:cTn>'+shape(spid)+'</p:cMediaNode></p:audio>').join('');
+  '<p:audio><p:cMediaNode vol="'+level+'"'+(slides>1?' numSld="'+slides+'"':'')+' showWhenStopped="0"><p:cTn id="'+id()+'" repeatCount="indefinite" fill="hold" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:endCondLst><p:cond evt="onStopAudio" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:endCondLst></p:cTn>'+shape(spid)+'</p:cMediaNode></p:audio>').join('');
  const builds=effects.filter(e=>e.group!=null).map(e=>'<p:bldP spid="'+e.spid+'" grpId="'+e.group+'"/>').join('');
+ // The sequence does not listen for "next" and "previous", because it has only one step. If it did, PowerPoint would use the first press to
+ // stop the animation or to rewind it, and a timed slide would wait for whatever keeps moving. This way every press changes the slide at once.
  return '<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'+steps+
-  '</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>'+
+  '</p:childTnLst></p:cTn></p:seq>'+
   nodes+'</p:childTnLst></p:cTn></p:par></p:tnLst>'+(builds?'<p:bldLst>'+builds+'</p:bldLst>':'')+'</p:timing>'
 }
 function transitionXml({morph,seconds},after){
@@ -64,14 +67,12 @@ function transitionXml({morph,seconds},after){
   open+' xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main"><mc:Choice Requires="p159"><p:transition spd="slow" p14:dur="'+length+'"'+advance+'><p159:morph option="byObject"/></p:transition></mc:Choice>'+fallback('med'):
   open+'><mc:Choice Requires="p14"><p:transition spd="fast" p14:dur="'+length+'"'+advance+'><p:fade/></p:transition></mc:Choice>'+fallback('fast')
 }
-// PowerPoint cannot turn music down on a press. Seven copies that stop one after another sound like a fade.
-const fadeSteps=[.235,.225,.2,.175,.11,.04,.015],fadeGap=.155;
 
 // One slide: shapes, animation and the files it needs
-function slideParts(slide,{unit,names,hold,neutral,painted}){
- const scene=sceneOf(slide),emu=v=>Math.round(v*unit),scale=unit/9525,rels=[],shapes=[],effects=[],press=[],media=[],speed=rate();
+function slideParts(slide,{unit,names,hold,neutral,music}){
+ const scene=sceneOf(slide),emu=v=>Math.round(v*unit),scale=unit/9525,rels=[],shapes=[],effects=[],media=[],speed=rate();
  // PowerPoint counts the time of a slide, and starts its effects, when the transition is over.
- const stay=hold&&Math.max(.2,hold-scene.transition.seconds/speed);
+ const {seconds,settled=seconds}=scene.transition,stay=hold&&Math.max(.2,hold-seconds/speed);
  let id=1;
  const link=(target,type='image')=>{
   const full=type==='media'?'http://schemas.microsoft.com/office/2007/relationships/media':officeRel+'/'+type,found=rels.find(rel=>rel.target===target&&rel.type===full);
@@ -81,15 +82,15 @@ function slideParts(slide,{unit,names,hold,neutral,painted}){
  const file=name=>'../media/'+name;
  const frame=(x,y,w,h,turned=0)=>'<a:xfrm'+(turned?' rot="'+turned*21600000+'"':'')+'><a:off x="'+emu(x)+'" y="'+emu(y)+'"/><a:ext cx="'+emu(w)+'" cy="'+emu(h)+'"/></a:xfrm>';
  const shown=name=>neutral?name.replace(/^!!/,''):name;
- const picture=(name,target,x,y,w,h,{about='',shape='rect',line='',extra='',crop='',turned=0}={})=>{
+ const picture=(name,target,x,y,w,h,{about='',shape='rect',line='',extra='',crop='',turned=0,hidden}={})=>{
   shapes.push('<p:pic><p:nvPicPr><p:cNvPr id="'+(++id)+'" name="'+escapeAttr(shown(name))+'"'+(about?' descr="'+escapeAttr(about)+'"':'')+'/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr>'+extra+'</p:nvPr></p:nvPicPr>'+
-   '<p:blipFill><a:blip r:embed="'+link(file(target))+'"/>'+crop+'<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>'+frame(x,y,w,h,turned)+'<a:prstGeom prst="'+shape+'"><a:avLst/></a:prstGeom>'+line+'</p:spPr></p:pic>');
+   '<p:blipFill><a:blip r:embed="'+link(file(target))+'"'+(hidden?'><a:alphaModFix amt="0"/></a:blip>':'/>')+crop+'<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>'+frame(x,y,w,h,turned)+'<a:prstGeom prst="'+shape+'"><a:avLst/></a:prstGeom>'+line+'</p:spPr></p:pic>');
   return id
  };
  const embedded=(kind,target,rise=0)=>'<a:'+kind+'File r:link="'+link(file(target),kind)+'"/><p:extLst><p:ext uri="{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}"><p14:media '+p14+' r:embed="'+link(file(target),'media')+'"'+(rise?'><p14:fade in="'+Math.round(rise*1000)+'"/></p14:media>':'/>')+'</p:ext></p:extLst>';
  function text(item){
   const style=row=>'lang="en-US" sz="'+Math.round(row.px*1.5*scale)*50+'" b="'+(item.bold?1:0)+'" i="0"'+(item.spacing?' spc="'+Math.round(item.spacing*row.px*75*scale)+'"':'');
-  const face=item.sans?'Arial':model.look.font;
+  const face=item.sans?model.look.textFont:model.look.font;
   const look=row=>fillXml(row.color)+(row.color==='accent'?'<a:effectLst><a:outerShdw blurRad="'+emu(8)+'" dist="'+emu(2.7)+'" dir="5400000" rotWithShape="0"><a:srgbClr val="'+palette.shadow.slice(1).toUpperCase()+'"><a:alpha val="56000"/></a:srgbClr></a:outerShdw></a:effectLst>':'')+
    '<a:latin typeface="'+escapeAttr(face)+'"/><a:ea typeface="'+escapeAttr(face)+'"/><a:cs typeface="'+escapeAttr(face)+'"/>';
   // Running text keeps its paragraphs, so it can be edited and wrapped again in PowerPoint.
@@ -101,44 +102,40 @@ function slideParts(slide,{unit,names,hold,neutral,painted}){
   return id
  }
 
- // What covers the slide. PowerPoint fades it out and in again during a morph, and then the painted rings below it show, so it must not pair the two.
- const still=names[scene.back],background=link(file(painted||still)),moving=filmOf(slide),film=names.media.get(mediaKey(moving));
- const above=painted||scene.transition.morph?slide.kind==='group'?'!!Nominee background':'!!Winner background':'Moving background';
+ // The moving background has one name on every slide, so a morph blends it evenly. An own video has another one, and comes in at the end.
+ const still=names[scene.back],background=link(file(still)),moving=filmOf(slide),film=names.media.get(mediaKey(moving));
  if(film){
   // Crop a video of another shape to the slide instead of stretching it.
   const ratio=(film.ratio||16/9)*9/16,side=Math.round((1-Math.min(ratio,1/ratio))*50000),crop=side>500?'<a:srcRect '+(ratio>1?'l="'+side+'" r=':'t="'+side+'" b=')+'"'+side+'"/>':'';
-  const spid=picture(above,film.poster||still,0,0,1280,720,{crop,extra:embedded('video',film.file)});
+  const spid=picture(moving.own?'!!Winner video':'!!Moving background',film.poster||still,0,0,1280,720,{crop,extra:embedded('video',film.file)});
   effects.push({kind:'play',spid});media.push({kind:'video',spid})
- }else if(painted)picture(above,still,0,0,1280,720);
- const track=trackOf(slide),music=names.media.get(mediaKey(track));
- for(const [i,share] of music?fadeSteps.entries():[]){
-  const spid=picture('Music'+(i?' (fade '+(i+1)+')':''),names.note,1300,40,42.7,42.7,{extra:embedded('audio',music.file,track.rise)}),stop={kind:'stop',spid,delay:i*fadeGap};
-  effects.push({kind:'play',spid});media.push({kind:'audio',spid,level:Math.round(share*track.level*100000)});
-  if(stay)effects.push({...stop,delay:Math.max(0,stay-1.1)+stop.delay});else press.push(stop)
  }
- // An own video can have a ring of its own. Then the gold one fades away, and does not come back for a winner who follows another.
+ // Music plays across the slides of its award. The count is what ends it, because PowerPoint cannot fade one track into another.
+ if(music){
+  const spid=picture('Music',names.note,1300,40,42.7,42.7,{extra:embedded('audio',names.media.get(music.key).file,music.rise)});
+  effects.push({kind:'play',spid});media.push({kind:'audio',spid,level:Math.round(music.level*100000),slides:music.slides})
+ }
+ // An own video can have a ring of its own. Then the gold one is invisible here, so a morph lets it fade away while it travels.
  const ringless=film&&moving.own&&model.look.filmRing;
  for(const item of scene.items){
-  if(ringless&&isRing(item)&&slide.from?.kind==='winner')continue;
-  const start=item.in?.[0],isText=item.type==='text';let spid;
+  if(ringless&&isRing(item)&&!(scene.transition.morph&&item.type==='ring'))continue;
+  const start=item.in?.[0],isText=item.type==='text';let spid,group=0;
   if(isText)spid=text(item);
   else if(item.type==='logo')spid=picture(item.name,names.logo,item.x,item.y,item.w,item.h,{about:model.organisation||'Event logo'});
   else if(item.type==='photo')spid=picture(item.name,names.photos.get(item.person.id),item.x-item.d/2,item.y-item.d/2,item.d,item.d,{about:'Portrait of '+item.person.name,shape:'ellipse',line:'<a:ln w="'+Math.round(14300*scale)+'"><a:solidFill>'+colourXml(palette.edge)+'</a:solidFill></a:ln>'});
   else{
    const glint=item.type==='glint',[x,y,side]=glint?glintPlace(item,0):[item.x,item.y,ringSide(item.d)];
-   spid=picture(item.name,names[glint?'glint':item.turns?'litRing':'ring'],x-side/2,y-side/2,side,side,{turned:item.phase});
-   if(ringless)effects.push({kind:'exit',spid,length:.45});
-   // Something that keeps moving would hold up a timed slide, so there it moves only until the next one.
-   else if(!scene.calm&&(glint||item.turns))effects.push({kind:glint?'glide':'spin',spid,item,...stay?{length:stay,turns:stay*speed/turnSeconds}:{length:turnSeconds/speed,endless:true}})
+   spid=picture(item.name,names[glint?'glint':item.turns?'litRing':'ring'],x-side/2,y-side/2,side,side,{turned:item.phase,hidden:ringless})
   }
-  // PowerPoint waits for the transition before it starts the effects. What the transition brings in needs no effect.
-  const settled=scene.transition.morph?scene.transition.seconds:0;let group=0;
-  if(item.in&&start>=settled)effects.push({kind:'entrance',spid,delay:(start-settled)/speed,length:item.in[1]/speed,group:isText?group++:null});
-  if(item.out)effects.push({kind:'exit',spid,delay:(item.out[0]-settled)/speed,length:item.out[1]/speed,group:isText?group++:null})
+  // What the transition itself brings in needs no effect. A fade-in has to be the first effect of a shape, or PowerPoint shows the shape before it.
+  if(item.in&&start>=settled)effects.push({kind:item.size&&!item.out?'zoom':'entrance',spid,delay:(start-settled)/speed,length:item.in[1]/speed,size:item.size,group:isText?group++:null});
+  if(item.size&&item.out)effects.push({kind:'swell',spid,delay:(start-settled)/speed,length:growth(item)[1]/speed,size:item.size});
+  if(item.out)effects.push({kind:'exit',spid,delay:(item.out[0]-settled)/speed,length:item.out[1]/speed,group:isText?group++:null});
+  if(!scene.calm&&item.pace)effects.push({kind:item.turns?'spin':'glide',spid,item,length:item.pace/speed,endless:true})
  }
- return {rels,loud:!!music,xml:xmlHead+'<p:sld '+drawingNs+' showMasterSp="0"><p:cSld name="'+escapeAttr(scene.name)+'"><p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="'+background+'"/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>'+
+ return {rels,xml:xmlHead+'<p:sld '+drawingNs+' showMasterSp="0"><p:cSld name="'+escapeAttr(scene.name)+'"><p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="'+background+'"/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>'+
   '<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'+shapes.join('')+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>'+
-  transitionXml(scene.transition,stay)+timingXml({effects,press,media})+'</p:sld>'}
+  transitionXml(scene.transition,stay)+timingXml({effects,media})+'</p:sld>'}
 }
 
 // Reading an existing event file
@@ -238,14 +235,12 @@ const notesXml=lines=>{
   '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>'
 };
 // What the presenter reads, in the order of the presses. A file with only the nominees names nobody.
-function notesFor(slide,next,{loud,neutral,last}){
- const {kind,award,winner,hold}=slide,fade=loud&&!hold;
+function notesFor(slide,next,{music,neutral,last}){
+ const {kind,award,winner,hold}=slide;
  // A nominee slide of a ranked award names the place it leads to.
  const placeAhead=item=>item?.kind==='group'&&item.winner&&announcesPlaces(item.award)?placeOf(item.winner,item.ordered,item.award,model):'',place=placeAhead(slide);
- const intro={group:place?'The portraits and names appear, then the '+place+' announcement.'+(fade?' Press Right Arrow to fade the music and hold the slide.':''):
-   'The portraits and names appear automatically.'+(fade?' Press Right Arrow to fade the music and keep the nominees on screen.':''),
-  winner:winner&&(loud?'The music rises as '+winner.name+' appears.'+(fade?' Press Right Arrow to fade it and hold this slide.':''):winner.name+' appears automatically.'),
-  page:'',title:fade?'Press Right Arrow to fade the music. This slide stays on screen.':''}[kind];
+ const intro=[{group:place?'The portraits and names appear, then the '+place+' announcement.':'The portraits and names appear automatically.',
+  winner:winner&&winner.name+' appears automatically.'}[kind],music&&'The music starts here'+(music.slides>1?' and plays on.':'.')].filter(Boolean).join(' ');
  if(hold)return [intro,'The next slide follows by itself after '+Math.round(hold)+' seconds.'].filter(Boolean);
  const details=person=>{
   const {rank,caption}=placement(person,next.ordered,next.award,model),paper=next.award.select==='papers'&&bestPaper(person,next.award);
@@ -253,9 +248,9 @@ function notesFor(slide,next,{loud,neutral,last}){
   return person.name+(list.length?' ('+list.join(', ')+')':'')
  };
  const onward=!next?last:neutral?'for the next award':next.kind==='title'?'for the closing slide':next.kind==='page'?kind==='page'?'for more achievements':'for the achievements':
-  next.kind==='group'?next.award===award?placeAhead(next)?'to introduce the '+placeAhead(next)+' award':'for the remaining nominees':'to introduce the '+next.award.title+' nominees':
-  (next.from?.kind==='group'?'to zoom in on ':kind==='group'?'to reveal ':'to introduce ')+details(next.winner);
- return [intro,(kind==='winner'?'After the applause, press':'Press')+' Right Arrow '+(fade?'again ':'')+onward+'.'].filter(Boolean)
+  next.kind==='group'?next.award===award?placeAhead(next)?'to introduce the '+placeAhead(next)+' award':next.people.length>1?'for the remaining nominees':'for the last nominee':'to introduce the '+next.award.title+' nominees':
+  (kind!=='group'?'to introduce ':sceneOf(next).transition.morph?'to zoom in on ':'to reveal ')+details(next.winner);
+ return [intro,(kind==='winner'?'After the applause, press':'Press')+' Right Arrow '+onward+'.'].filter(Boolean)
 }
 // Notes need a master with a theme of its own. Use the one in the deck, or add ours.
 async function notesMaster({presentation,rels},{files,has,add,types,newId}){
@@ -284,13 +279,6 @@ function deckSlides(awards,neutral,titles){
  if(titles&&model.closing)list.push(titleSlide('closing'));
  return list
 }
-// During a morph PowerPoint melts one slide background into the next. With the rings painted on them, the rings of the nominees melt into the one of the winner.
-// After an achievement slide the ring is there already.
-const meltsWith=(slide,next)=>slide.kind==='group'?next?.from===slide:slide.kind==='winner'&&!!slide.from&&slide.from.kind!=='page';
-const paintedRings=scene=>canvasBytes(canvasOf(1920,1080,c=>{
- c.scale(1.5,1.5);c.drawImage(artwork[scene.back],0,0,1280,720);
- for(const item of scene.items.filter(isRing))painters[item.type](c,item,0)
-}),'image/jpeg',.88);
 async function createDeck({slides,neutral=false,media=new Map(),target=null,range=null}){
  const files=new Map(),mark='award-'+newId().slice(0,4)+'-',names={photos:new Map(),media:new Map()},folder='ppt/media/',reused=new Set(),added=new Map();
  // A picture, track or video that the deck already holds is used again instead of being added twice. The same goes for a track of several awards.
@@ -331,15 +319,12 @@ async function createDeck({slides,neutral=false,media=new Map(),target=null,rang
  const relId=name=>{while(taken.has(name))name+='A';taken.add(name);return name},master=await notesMaster(base,{files,has,add,types,newId:relId});
  const first=highest('slides/slide')+1,firstNotes=highest('notesSlides/notesSlide')+1,last=before?'for the next slide':'to end the show';
  let next=Math.max(255,...target?target.slides.map(slide=>Number(slide.node.getAttribute('id'))):[]);
- let winnerRing='';   // Painted once, because it is the same for every winner
+ const music=new Map([...musicRuns(slides)].filter(([,run])=>names.media.has(run.key)));
  for(const [i,slide] of slides.entries()){
-  const melts=meltsWith(slide,slides[i+1]),group=slide.kind==='group';
-  if(melts&&!group)winnerRing||=addMedia('winner.jpg',await paintedRings(slide.scene));
-  const painted=!melts?'':group?addMedia('nominees-'+(first+i)+'.jpg',await paintedRings(slide.scene)):winnerRing;
-  const part=slideParts(slide,{unit:base.unit,names,hold:slide.hold||0,neutral,painted}),path='slides/slide'+(first+i)+'.xml',notes='notesSlides/notesSlide'+(firstNotes+i)+'.xml',rid=relId('rIdAward'+(i+1));
+  const part=slideParts(slide,{unit:base.unit,names,hold:slide.hold||0,neutral,music:music.get(slide)}),path='slides/slide'+(first+i)+'.xml',notes='notesSlides/notesSlide'+(firstNotes+i)+'.xml',rid=relId('rIdAward'+(i+1));
   files.set('ppt/'+path,part.xml);
   files.set(relFile('ppt/'+path),relations([{id:'rId1',type:'slideLayout',target:layout},...part.rels,{id:'rId'+(part.rels.length+2),type:'notesSlide',target:'../'+notes}]));
-  files.set('ppt/'+notes,notesXml(notesFor(slide,slides[i+1],{loud:part.loud,neutral,last})));
+  files.set('ppt/'+notes,notesXml(notesFor(slide,slides[i+1],{music:music.get(slide),neutral,last})));
   files.set(relFile('ppt/'+notes),relations([{id:'rId1',type:'notesMaster',target:master},{id:'rId2',type:'slide',target:'../'+path}]));
   const item=add(list,'p:sldId',{id:++next});item.setAttributeNS(officeRel,'r:id',rid);newIds.push(String(next));
   if(before)list.insertBefore(item,before);

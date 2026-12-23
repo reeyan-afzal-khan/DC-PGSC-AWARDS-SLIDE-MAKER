@@ -220,11 +220,11 @@ const DrawWheel=(()=>{
  // Turn to a winner who is already known. "Moving" hears how and when the wheel sets off, and "live"
  // who is under the pointer. The promise is kept as soon as the winner is certain, while the wheel
  // is still rocking into place.
- async function spin(people,chosen,moving,live){
+ async function spin(people,chosen,moving,live,length=1){
   if(still())return show(people,chosen);
   frame.dataset.mood='idle';
   await arrange(people,-1,true);
-  const {frames,seconds,fastest,reveal}=DrawRules.motion(people.length,chosen,undefined,turned),{bends,passes,ticks}=DrawRules.pointer(frames,people.length);
+  const {frames,seconds,fastest,reveal}=DrawRules.motion(people.length,chosen,undefined,turned,length),{bends,passes,ticks}=DrawRules.pointer(frames,people.length);
   const target=frames.at(-1).angle,duration=seconds*1000,at=time=>Math.min(1,time/seconds);
   winner=chosen;paintSpotlight();smear();   // Out of sight for now, so that nothing is left to prepare at the end
   frame.dataset.mood='spin';

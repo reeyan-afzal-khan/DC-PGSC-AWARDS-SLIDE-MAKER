@@ -6,19 +6,34 @@ Animated nominee and winner slides for award ceremonies, made from an Excel list
 
 **[Open the slide maker →](https://reeyan-afzal-khan.github.io/DC-PGSC-AWARDS-SLIDE-MAKER/)**
 
-[Make an event](#make-an-event) · [Lucky draw](#lucky-draw) · [Workbook](#workbook) · [Present](#present) · [PowerPoint](#powerpoint) · [Sample deck](#sample-deck) · [Sample files](assets) · [Event videos and anthem](https://1drv.ms/f/c/50d3c3325ed2b7f3/IgDzt9JeMsPTIIBQWxUAAAAAATVSCPRUczTA4mBaxiXJsQs?e=xnGBNF)
+[Make an event](#make-an-event) · [Adjust the slides](#adjust-the-slides) · [Lucky draw](#lucky-draw) · [Workbook](#workbook) · [Present](#present) · [PowerPoint](#powerpoint) · [Sample deck](#sample-deck) · [Sample files](assets) · [Event videos and anthem](https://1drv.ms/f/c/50d3c3325ed2b7f3/IgDzt9JeMsPTIIBQWxUAAAAAATVSCPRUczTA4mBaxiXJsQs?e=xnGBNF)
 
 <br clear="left" />
 
 ## Make an event
 
 1. Open the slide maker and select **Play all** to watch the made-up sample event.
-2. Select **Start a new event**. Set its name, awards and style in **Settings**. An award can have one winner, several recipients, ranked places, or a ranking by journal impact factor. A ranked award names each place on its nominee slide, such as “The second-place award goes to…”, and leaves earlier recipients out of the next lineup. A ranking by impact factor builds up from the lowest place to 1st. **Build up to 1st place** in **Settings > Awards** switches this on or off for any ranked award.
+2. Select **Start a new event**. Set its name, awards and style in **Settings**. An award can have one winner, several recipients, ranked places, or a ranking by journal impact factor. A ranked award names each place on its nominee slide, such as “The second-place award goes to…”. A ranking by impact factor builds up from the lowest place to 1st. **Build up to 1st place** in **Settings > Awards** switches this on or off for any ranked award.
 3. Download the **Blank workbook** from **Settings > Files**, fill it in, then select **Import Excel**.
 4. Drop the photos on the page. They are matched by file name, such as `Jane Smith.jpg`.
 5. Choose the winners and check the wording of each slide.
 
-Nothing is uploaded: your event stays in your browser. **Save setup** makes a copy for another computer, and **Settings > Files > Template** keeps the awards and style for next year. Take your own music and video files along, because a setup only lists their names.
+Nothing is uploaded: your event stays in your browser. **Save setup** makes a copy for another computer, and **Settings > Files > Template** keeps the awards, style, layout and timing for next year. Take your own music and video files along, because a setup only lists their names.
+
+## Adjust the slides
+
+The slides look right without any changes. To make them your own, open **Settings**. The preview follows every change, and so do the full-screen show, the saved video and the PowerPoint slides.
+
+| Page | What you can change |
+| --- | --- |
+| Event | Label, announcement, opening and closing slides. **Standard phrases** replaces the words that the slides add themselves, for example in another language |
+| Awards | How winners are chosen and revealed, place names, wording and music. The nominees can stay away after each winner, or only when one is left |
+| Style | Fonts, colours for texts and places, background and logo |
+| Layout | Size and position of photos, names, titles, portraits and lists, such as the space below the photos, and one to three rows |
+| Animation | How fast people and lines appear, how the winner reaches the stage, fades, speed, and how long each slide stays in a video |
+| Music and video | Your own files, and their volume |
+
+In **Layout** and **Animation**, choose whether a change applies to every award or to one. ↺ takes back one value, **Undo** the last step, and **Compare with standard** shows the difference. If a slide has too little room for your values, it uses as much as fits and tells you.
 
 ## Lucky draw
 
@@ -53,6 +68,8 @@ Choose **Full screen** to hide the setup and lists and keep the screen awake. Th
 
 The wheel ticks as it turns, and a fanfare greets each winner. The page makes these sounds itself. Select **Mute** on the stage, or press M in full screen, to turn them off. Try one spin on the projector beforehand to set the volume.
 
+**Settings** at the top changes the length of a spin, the sounds, the confetti, the pause before the next spin and the words on the stage, such as “Prize 01” instead of “Winner 01”. **Try a spin** shows the result, but nobody wins.
+
 If animation effects are turned off in Windows, each winner appears without a spin. Select **Spin it anyway** above the wheel to change that.
 
 Use one browser on one event computer. **Winners** shows results in order. **Download winners** saves a CSV with names, selected IDs or emails and draw times. Keep it private. **Reset draw** makes everyone eligible again. **Clear list** also removes the local list and connection. Neither action changes the source workbook.
@@ -72,19 +89,26 @@ Highlights, achievement lists and journal papers are drafted from the submission
 
 **Play all** runs the whole ceremony, and **Full screen** runs one award. Keep the setup page off the projector, because it shows the winners.
 
+One press is one step. On a nominee slide it reveals the winner: the others fade away, the photo moves to the stage in its gold ring, and the text follows line by line. The next press goes back to the nominees, without those who already have their award, until every winner has been announced.
+
 | Key | Action |
 | --- | --- |
-| Click, Enter, → | Next slide. With music, the first press fades it and the second moves on |
-| ← | Go back |
-| Space | Pause |
+| Click, →, Space or almost any key | Next step |
+| ←, Backspace | Go back |
+| P | Pause |
+| M | Music on or off |
 | B | Black screen |
 | Esc | Leave |
 
-No music is included. Add your own in **Settings > Music and video**: one track for the nominees and one for the winner. An award can have its own two tracks in **Settings > Awards > Music**, or none. You can also choose a video to play behind the winner, or turn off the moving background.
+To rehearse, use the arrow keys or click the slide on the setup page. The gold button there names the next step, such as **Reveal 2nd place**.
+
+No music is included. Add your own in **Settings > Music and video**. One track is enough: it plays on from slide to slide, through every reveal. With a second track for the winner, the music changes as the winner appears. An award can have its own tracks in **Settings > Awards > Music**, or none. You can also choose a video to play behind the winner, or turn off the moving background.
 
 ## PowerPoint
 
 - **Save all awards** makes a full deck with the same animations and moving backgrounds, your own music if you added any, and speaker notes for the operator. **Nominees only** leaves out every winner.
+- One press moves on here as well, even while a slide is still coming in, and ← goes back. The music plays from the first slide of an award to its last. Start there when you rehearse, or it stays silent. PowerPoint cannot blend two tracks, so a separate one for the winner starts when the photo has arrived.
+- If you add or delete slides in an award, tell its music how long to play: in the **Animation Pane**, open **Effect Options** for **Music** on the first slide and change the number under **Stop playing**.
 - **Add to an existing deck** replaces the award slides in your own presentation and keeps all other slides.
 - **Put the awards of a saved deck in a new order** moves each award's slides as they are, with their music, animations and any changes made in PowerPoint. Slides between awards stay in place, and notes that name the next award follow the new order. It is also in **Settings > Awards**.
 - The moving portrait needs PowerPoint 2019 or Microsoft 365. Older versions show a fade.
@@ -100,7 +124,7 @@ No music is included. Add your own in **Settings > Music and video**: one track 
 
 For one more slide of any kind, duplicate one that looks right: its background and animations come along. The notes below each slide say what to press and what to change.
 
-The deck has no music. To add a track to a slide, select **Insert > Audio** and set **Animations > Start** to **With Previous**. Then tick **Loop until Stopped** and **Hide During Show** on the **Playback** tab.
+The deck has no music. To add a track to an award, go to its first slide, select **Insert > Audio** and set **Animations > Start** to **With Previous**. Tick **Loop until Stopped** and **Hide During Show** on the **Playback** tab. Then open **Effect Options** in the **Animation Pane** and set **Stop playing** to the number of slides in that award.
 
 ## Repository
 
@@ -109,6 +133,7 @@ The deck has no music. To add a track to a slide, select **Insert > Audio** and 
 | `web/` | The tool, in plain JavaScript. It also works offline: open `web/index.html` |
 | `theme/` | Slide artwork, moving backgrounds and `build.py`, which packs them into `web/` |
 | `assets/` | Sample workbook, sample deck and logo |
+| `tests/` | Checks for the lucky draw and the reveals. Run them all with `node --test` |
 | `.github/` | Publishes `web/` with GitHub Pages after each push to main |
 
 Keep real event files in a folder named `event/`. Git ignores that folder, and every workbook, deck, video, sound and setup file except the samples and the moving backgrounds.

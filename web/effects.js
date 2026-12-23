@@ -1,7 +1,7 @@
 'use strict';
 // Sound effects for the lucky draw. The page makes them itself, so there are no recordings to load or to license.
 const DrawSounds=(()=>{
- let context=null,speaker,room,knock,pop,air,wheel=[],muted=false,resting=0;
+ let context=null,speaker,room,knock,pop,air,wheel=[],muted=false,loudness=1,resting=0;
  const hiss=()=>Math.random()*2-1,wave=turns=>Math.sin(2*Math.PI*turns);
  function record(seconds,sides,at){
   const buffer=context.createBuffer(sides,Math.ceil(seconds*context.sampleRate),context.sampleRate);
@@ -16,7 +16,7 @@ const DrawSounds=(()=>{
   clearTimeout(resting);
   if(!context){
    context=new AudioContext();
-   speaker=new GainNode(context,{gain:muted?0:1});
+   speaker=new GainNode(context,{gain:muted?0:loudness});
    // Hold back the loudest moments, so that nothing crackles in a hall
    speaker.connect(new DynamicsCompressorNode(context,{threshold:-8,knee:4,ratio:12,attack:.002,release:.2})).connect(context.destination);
    room=new ConvolverNode(context,{buffer:record(2.6,2,t=>hiss()*Math.min(1,60*t)*Math.exp(-2.6*t))});
@@ -89,10 +89,11 @@ const DrawSounds=(()=>{
   side.connect(speaker);side.connect(room)
  }
  // The winner: confetti cannons, a short fanfare, bells that climb with it and a glitter at the end
- async function win(){
+ async function win(fanfare=true){
   await open();
   // Nothing of the spin may follow the name, whatever happened to the clocks
   for(const sound of wheel.splice(0))sound.stop();
+  if(!fanfare)return;
   const now=context.currentTime+.03,chord=now+.17;
   for(const [after,pan] of [[0,-.6],[.03,.6],[.36,-.6],[.4,.6]])play(pop,now+after,.4,{speed:.95+.08*hiss(),pan,echo:.3});
   for(const key of [57,64,69,73])horn(now,key,.05,.1);
@@ -106,10 +107,10 @@ const DrawSounds=(()=>{
   clearTimeout(resting);
   resting=setTimeout(()=>{if(document.fullscreenElement!==$('drawStage'))context?.suspend()},15000)
  }
- function mute(value){
-  muted=value;context&&speaker.gain.setTargetAtTime(value?0:1,context.currentTime,.015)
- }
+ const adjust=()=>context&&speaker.gain.setTargetAtTime(muted?0:loudness,context.currentTime,.015);
+ function mute(value){muted=value;adjust()}
+ function volume(value){loudness=value;adjust()}
  // A computer without sound still gets its draw.
  const quietly=task=>(...given)=>task(...given).catch(()=>{});
- return {open:quietly(open),spin:quietly(spin),win:quietly(win),rest,mute}
+ return {open:quietly(open),spin:quietly(spin),win:quietly(win),rest,mute,volume}
 })();

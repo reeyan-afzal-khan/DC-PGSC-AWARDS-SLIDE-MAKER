@@ -134,11 +134,17 @@ function tabs(){
  const area=$('tabs'),button=area.children[active];
  if(button&&area.scrollWidth>area.clientWidth)area.scrollLeft=button.offsetLeft-area.offsetLeft-(area.clientWidth-button.offsetWidth)/2
 }
+// A value from Settings can be missing in a list. Then it stands there as long as it is in use.
+function pickOption(select,value,text){
+ select.querySelector('[data-own]')?.remove();
+ if(![...select.options].some(option=>option.value===String(value))){const own=new Option(text,value);own.dataset.own='';select.add(own)}
+ select.value=String(value)
+}
 function syncDisplay(){
  const options=activeAward()?displayFor(activeAward()):{};
  $('layoutMode').value=options.layout||'auto';$('orderMode').value=options.order||'roster';$('reshuffle').hidden=options.order!=='shuffle';
- $('rate').value=String(rate());$('walk').value=String(walk());$('lead').value=String(lead());
- $('walkHelp').textContent=(lead()&&walk()?'Slides move on by themselves after the time you set. ':'In full screen, '+(reelSlides().some(slide=>slide.track)?'click or press → once to fade the music, and again for the next slide. ':'click or press → for the next slide. '))+
+ pickOption($('rate'),rate(),Number(rate().toFixed(2))+'×');for(const [id,time] of [['walk',walk()],['lead',lead()]])pickOption($(id),time,plural(time,'second'));
+ $('walkHelp').textContent=(lead()&&walk()?'Slides move on by themselves after the time you set. ':'In full screen, one click or any key brings the next slide'+(reelSlides().some(slide=>slide.track)?' while the music plays on. ':'. '))+
   'Layout and order apply to this award. Times and speed apply to every award.'
 }
 function changeDisplay(e){
@@ -231,7 +237,7 @@ function renderRanking(award,chosen){
   mode.onchange=()=>{model.byScore[award.id]=mode.value==='score';chosenChanged()};label.append(mode);heading.append(label)
  }
  const first=(buildsUp(award)?' 1st place is announced last.':'')+(announcesPlaces(award)?' Each nominee slide names the place that follows.':'');
- area.append(heading,make('p','',(papers?'Highest factor first. Equal factors share a place.':scored?'Equal scores share a place. Recipients without a score come last. Scores never appear on the slides.':places?'Choose a place or use the arrows. The group slide keeps its own order.':'Use the arrows to set the order.')+first));
+ area.append(heading,make('p','',(papers?'Highest factor first. Equal factors share a place.':scored?'Equal scores share a place. Recipients without a score come last. Scores never appear on the slides.':places?'Choose a place or use the arrows. The nominee slides keep their own order.':'Use the arrows to set the order.')+first));
  if(!chosen.length)area.append(make('p','empty',papers?'No nominee has a qualifying paper yet.':'Select recipients to build the order.'));
  chosen.forEach((person,i)=>{
   const row=make('div','rank'),who=make('div','who'),place=placement(person,chosen,award,model);row.dataset.person=person.id;
@@ -265,11 +271,19 @@ function renderRanking(award,chosen){
   const views=make('div','previewButtons'),winner=make('button','link','Preview'),roster=make('button','link','Roster');
   winner.setAttribute('aria-label','Preview '+person.name);winner.onclick=()=>viewWinner(person);
   roster.setAttribute('aria-label','Show the nominees before '+person.name);roster.onclick=()=>{focusId=person.id;showDetails();showSlide(reelSlides().slice(0,slideOf('winner',person)).findLastIndex(slide=>slide.kind==='group'));toStage()};
-  if(award.reveal!=='group')views.append(roster);
-  views.append(winner);row.append(views);area.append(row)
+  views.append(roster,winner);row.append(views);area.append(row)
  })
 }
-const toStage=()=>stage.scrollIntoView({block:'center'});
+// Bring the slide and its controls into view. The page moves only as far as it has to, so not at all if they are there already.
+const toStage=(part=stage.parentElement)=>part.scrollIntoView({block:'nearest'});
+// A window that opens beside the slide leaves the page alone, unless too little of the slide is in view. When it closes, the page goes back.
+let scrolledFrom=null;
+function besideStage(least){
+ const {top,bottom,height}=stage.getBoundingClientRect(),seen=Math.min(innerHeight,bottom)-Math.max(0,top);
+ if(innerWidth<941||seen>=least*height)return;
+ scrolledFrom??=scrollY;toStage(stage)
+}
+function scrollBack(){if(scrolledFrom!=null)scrollTo(0,scrolledFrom);scrolledFrom=null}
 function viewWinner(person){focusId=person.id;showDetails();showSlide(slideOf('winner',person));toStage()}
 
 // Wording and achievements of one recipient
@@ -369,7 +383,7 @@ function editPerson(person){
  }));
  $('avatar').src=photoOf({...draft,name:draft.name||'?'});$('cropRow').hidden=true;$('formError').textContent='';
  $('remove').hidden=added;$('remove').textContent=draft.flags.length>1?'Remove from '+tabName(activeAward())+' only':'Delete nominee';
- if(innerWidth>940)toStage();
+ besideStage(.5);
  drawPapers();$('edit').showModal();$('edit').scrollTop=0;live()
 }
 function live(){
@@ -428,7 +442,7 @@ function closeEditor(action){
  cleanChoices(model);$('edit').close();draft=backup=picture=null;goTo(stay);
  if(action!=='cancel')remember()
 }
-$('cancel').onclick=()=>closeEditor('cancel');$('edit').oncancel=e=>{e.preventDefault();closeEditor('cancel')};
+$('cancel').onclick=()=>closeEditor('cancel');$('edit').oncancel=e=>{e.preventDefault();closeEditor('cancel')};$('edit').onclose=scrollBack;
 $('form').onsubmit=e=>{e.preventDefault();closeEditor('save')};
 $('remove').onclick=()=>{
  const award=activeAward(),name=backup.name,whole=backup.flags.length<2;
@@ -570,7 +584,7 @@ async function exportDeck(kind,options={}){
   const left=model.awards.filter(award=>!awards.includes(award)&&kind!=='one').map(tabName);
   saveFile(file,fileName((neutral?'Nominees':kind==='one'?tabName(awards[0]):kind==='deck'?'Full deck':'All awards')+'.pptx'));
   message((neutral?plural(slides.length,'nominee slide')+' saved without any winner details.':plural(slides.length,'slide')+' ready.'+(kind==='deck'?' The awards start on slide '+(options.range.from+1)+'.':''))+
-   (slides.some(slide=>media?.has(mediaKey(trackOf(slide))))?' Press → once to fade the music, and again for the next slide.':'')+(left.length?' Left out: '+listed(left)+'.':'')+
+   (slides.some(slide=>media?.has(mediaKey(trackOf(slide))))?' The music of an award starts on its first slide and plays on through the reveals.':'')+(left.length?' Left out: '+listed(left)+'.':'')+
    (options.target?.timed===false&&slides.some(slide=>slide.hold)?' Your deck ignores slide timings. Tick Use Timings on the Slide Show tab in PowerPoint, or the automatic slides wait for a press.':'')+
    (missing?' The moving background could not be loaded, so this file has a still one. Reload the page and save it again.':''),!!missing)
  }catch(problem){error(problem)}finally{lock(false)}
@@ -681,7 +695,8 @@ document.addEventListener('drop',async e=>{
 });
 
 // Preview buttons
-$('play').onclick=()=>{if(!running)toStage();toggle()};
+$('play').onclick=()=>{if(!running)toStage();step()};
+$('pause').onclick=togglePause;
 $('again').onclick=()=>{refresh(true);play()};
 $('first').onclick=()=>showSlide(0);
 $('last').onclick=()=>{if(focused())showSlide(slideOf('winner',focused()))};

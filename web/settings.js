@@ -5,24 +5,26 @@ function settingsChanged(restart=false){refresh(restart);render();remember()}
 
 function openPage(name){
  for(const button of within('[data-page]'))button.setAttribute('aria-pressed',button.dataset.page===name);
- for(const section of within('[data-for]'))section.hidden=section.dataset.for!==name;
+ for(const section of within('[data-for]'))section.hidden=!section.dataset.for.split(' ').includes(name);
  $('settingsNote').hidden=true;settingsBox.scrollTop=0;
- if(chapter)refresh(true);
- fillSettings()
+ smallView=innerWidth<941&&!$('smallStage').hidden;endTrial();refresh(!!chapter);
+ fillSettings();openTuning(name)
 }
 for(const button of within('[data-page]'))button.onclick=()=>openPage(button.dataset.page);
 function openSettings(page='event'){
  if(busy)return;
- pause();refresh(true);if(innerWidth>940)toStage();settingsBox.showModal();openPage(page)
+ pause();refresh(true);settingsBox.showModal();openPage(page)
 }
 $('openSettings').onclick=()=>openSettings(model.awards.length?'event':'awards');
+$('moreView').onclick=()=>openSettings('layout');
 $('closeSettings').onclick=()=>settingsBox.close();
-settingsBox.onclose=()=>{refresh(true);render()};
+settingsBox.onclose=()=>{endTuning();refresh(true);render();scrollBack()};
 
 // Put a value in a field unless the operator is typing in it.
 const setField=(field,value)=>{if(field!==document.activeElement)field.value=value??''};
 function fillSettings(){
  for(const field of within('[data-model]'))setField(field,model[field.dataset.model]);
+ for(const field of within('[data-phrase]'))setField(field,model.words[field.dataset.phrase]);
  for(const group of within('[data-title]')){
   const words=model[group.dataset.title];group.querySelector('[type=checkbox]').checked=!!words;
   for(const field of group.querySelectorAll('[data-part]')){field.hidden=!words;setField(field,words?.[field.dataset.part])}
@@ -46,10 +48,23 @@ for(const group of within('[data-title]')){
  }
 }
 
+// Words that the slides add by themselves
+$('phraseRows').append(...Object.entries(phrases).map(([key,{name,text,help}])=>{
+ const label=make('label','',name),field=make('input');field.maxLength=80;field.placeholder=text;field.dataset.phrase=key;label.append(field);
+ if(help)label.append(make('small','',help));
+ field.oninput=()=>{
+  if(field.value.trim())model.words[key]=field.value;else delete model.words[key];
+  settingsChanged();
+  const at=slideOf({place:'group',joint:'winner',top:'winner'}[key]||'page');if(at>=0)showSlide(at)
+ };
+ return label
+}));
+
 // Awards
 const awardFields=within('[data-award]');
-for(const [name,options] of [['select',selections],['reveal',reveals]])
- within('[data-award='+name+']')[0].append(...Object.entries(options).map(([value,text])=>new Option(text,value)));
+within('[data-award=select]')[0].append(...Object.entries(selections).map(([value,text])=>new Option(text,value)));
+// Two choices are ticked in the form, but have names in the setup.
+const ticked={order:{on:'up',off:'down',now:buildsUp},reveal:{on:'suspense',off:'group',now:award=>award.reveal!=='group'}};
 function fillAwards(){
  $('awardList').replaceChildren(...model.awards.map((award,i)=>{
   const row=make('div','awardRow'+(i===active?' active':'')),name=make('button','',tabName(award)),count=members(award).length;
@@ -64,28 +79,32 @@ function fillAwards(){
  const award=activeAward();$('awardForm').hidden=!award;$('matchAgain').hidden=!lastBook;fillClips();
  if(!award)return;
  for(const field of awardFields){
-  const value=field.dataset.award==='order'?buildsUp(award):award[field.dataset.award];
+  const key=field.dataset.award,value=ticked[key]?ticked[key].now(award):award[key];
   if(field.type==='checkbox')field.checked=value;else setField(field,Array.isArray(value)?value.join(', '):String(value))
  }
- const shown={papers:award.select==='papers',ranked:isRanked(award),lineups:isRanked(award)&&award.reveal!=='group',plain:!isRanked(award),group:award.reveal==='group',pages:award.pages,music:award.music};
+ const shown={papers:award.select==='papers',ranked:isRanked(award),places:isRanked(award)&&award.reveal!=='group',plain:!isRanked(award),several:award.select!=='single'||award.selectedOnly,again:award.select!=='single'&&award.again,pages:award.pages,music:award.music};
  for(const part of within('[data-when]'))part.hidden=!shown[part.dataset.when];
- within('[data-award=label]')[0].placeholder=award.title;within('[data-award=column]')[0].placeholder=award.title
+ within('[data-award=label]')[0].placeholder=award.title;within('[data-award=column]')[0].placeholder=award.title;
+ within('[data-award=below]')[0].placeholder=belowStandard(award);
+ $('belowHelp').textContent='You can use {programme}, {organisation}'+(award.select==='papers'?', {index} and {factor}':' and your own words')+'. A part between two slashes is left out when its value is missing.'
 }
 for(const field of awardFields)field.oninput=()=>{
  const award=activeAward(),key=field.dataset.award;
- award[key]=key==='order'?field.checked?'up':'down':field.type==='checkbox'?field.checked:key==='only'?field.value.split(/[,;]/).map(text=>programName(text)).filter(Boolean):key==='strict'?field.value==='true':key==='minimum'?Math.max(0,Number(field.value)||0):field.value;
- settingsChanged(['select','reveal','order','announcePlaces','selectedOnly','pages','index','minimum','strict'].includes(key));
+ award[key]=ticked[key]?ticked[key][field.checked?'on':'off']:field.type==='checkbox'?field.checked:key==='only'?field.value.split(/[,;]/).map(text=>programName(text)).filter(Boolean):key==='strict'?field.value==='true':key==='minimum'?Math.max(0,Number(field.value)||0):field.value;
+ settingsChanged(['select','reveal','order','announcePlaces','selectedOnly','again','lastAgain','pages','index','minimum','strict'].includes(key));
  fillAwards();
  // Show the slide that the change affects.
  if(['pagesTitle','pages'].includes(key)&&slideOf('page')>=0)showSlide(slideOf('page'));
- else if(key==='announcePlaces'&&slideOf('group')>=0)showSlide(slideOf('group'));
- else if(['caption','places'].includes(key)&&slideOf('winner')>=0)showSlide(slideOf('winner'))
+ else if(['reveal','announcePlaces','selectedOnly'].includes(key)&&slideOf('group')>=0)showSlide(slideOf('group'));
+ else if(['caption','places','below','again'].includes(key)&&slideOf('winner')>=0)showSlide(slideOf('winner'));
+ else if(key==='lastAgain')showSlide(reelSlides().findLastIndex(slide=>slide.kind==='winner')-(field.checked?1:0))
 };
 function addAward(award){model.awards.push(award);active=model.awards.length-1;settingsChanged(true);fillAwards();within('[data-award=title]')[0].focus()}
 $('addAward').onclick=()=>addAward(makeAward({title:'New award',label:''}));
 $('copyAward').onclick=()=>{
  const from=activeAward(),award=makeAward({...from,id:'',title:from.title+' copy',label:''});
  for(const person of members(from))person.flags.push(award.id);
+ for(const own of [model.display,model.awardTune])if(own[from.id])own[award.id]=structuredClone(own[from.id]);
  addAward(award);
  for(const kind of musicKinds){const clip=clips[clipKey(kind,from)];if(clip)changeClip(clipKey(kind,award),clip.file).catch(error)}
 };
@@ -115,14 +134,42 @@ function fillStyle(){
   button.setAttribute('role','radio');button.setAttribute('aria-checked',look.style===key);button.onclick=()=>{look.style=key;lookChanged()};return button
  }));
  for(const field of within('[data-look]'))if(field.type==='checkbox')field.checked=look[field.dataset.look];else setField(field,look[field.dataset.look]);
+ for(const select of within('[data-font]')){
+  const name=look[select.dataset.font],listed=[...select.options].some(option=>option.value===name),field=select.nextElementSibling;
+  if(field===document.activeElement)continue;
+  select.value=listed?name:'';field.hidden=listed
+ }
+ const missing=[look.font,look.textFont].filter(name=>!isInstalled(name));
+ $('fontNote').hidden=!missing.length;$('fontNote').textContent=missing.join(' and ')+(missing.length>1?' are':' is')+' not installed on this computer, so the preview uses a similar font. PowerPoint does the same.';
+ $('resetColours').hidden=textColours.every(key=>look[key]===lookDefaults[key]);
  $('ownColours').hidden=look.style!=='custom';
  $('backgroundName').textContent=look.background?'Own picture':'Standard background';$('clearBackground').hidden=$('shadeRow').hidden=!look.background;
  $('logoName').textContent=look.logo==='sample'?'Department of Computing':look.logo?'Own logo':'No logo';$('clearLogo').hidden=$('logoRow').hidden=!look.logo
 }
-within('[data-look=font]')[0].append(...headingFonts.map(name=>new Option(name)));
+for(const select of within('[data-font]')){
+ const key=select.dataset.font,field=select.nextElementSibling;
+ select.append(...(key==='font'?headingFonts:textFonts).map(name=>new Option(name)),new Option('Other…',''));
+ select.onchange=()=>{
+  field.hidden=!!select.value;
+  if(select.value){model.look[key]=select.value;showRank();lookChanged()}else{field.value='';field.focus()}
+ }
+}
+const textColours=['text','first','second','third'];
 for(const field of within('[data-look]'))field.oninput=()=>{
- const key=field.dataset.look;model.look[key]=field.type==='checkbox'?field.checked:key==='shade'?Number(field.value):field.value;lookChanged()
+ const key=field.dataset.look,font=field.previousElementSibling?.dataset.font;
+ model.look[key]=field.type==='checkbox'?field.checked:key==='shade'?Number(field.value):font?fontName(field.value)||lookDefaults[key]:field.value;
+ if(font||textColours.includes(key))showRank(textColours.indexOf(key));
+ lookChanged()
 };
+$('resetColours').onclick=()=>{for(const key of textColours)model.look[key]=lookDefaults[key];lookChanged()};
+// Show a winner with a certain place, or any winner, from another award if need be.
+function showRank(rank=0){
+ const fits=slide=>slide.kind==='winner'&&(rank<1||placement(slide.winner,slide.ordered,slide.award,model).rank===rank);
+ const award=[activeAward(),...model.awards].find(award=>award&&slidesFor(award).some(fits));
+ if(!award||fits(current()))return;
+ if(award!==activeAward())goTo(model.awards.indexOf(award));
+ showSlide(reelSlides().findIndex(fits))
+}
 // Keep pictures at a sensible size, because they are stored in the setup file.
 function shrink(image,w,h,type,quality){
  const iw=image.naturalWidth||800,ih=image.naturalHeight||400,k=Math.min(1,Math.max(w/iw,h/ih));
@@ -171,7 +218,9 @@ async function replaceEvent(next,page){
 }
 $('clearPeople').onclick=()=>{
  if(!confirm('Remove every nominee and selection? Awards and style stay.'))return;
- replaceEvent({...model,people:[],picks:{},scores:{},byScore:{},display:{},warnings:[],filename:'',sample:false}).catch(error)
+ // The rows of an award belong to its layout, and the order of the photos to the people.
+ const display=Object.fromEntries(Object.entries(model.display).map(([id,{layout}])=>[id,{layout}]));
+ replaceEvent({...model,people:[],picks:{},scores:{},byScore:{},display,warnings:[],filename:'',sample:false}).catch(error)
 };
 const newEvent=()=>{if(confirmReplace())replaceEvent(emptyModel({awards:[makeAward({title:'New award'})]}),'event').catch(error)};
 $('startOver').onclick=$('newEvent').onclick=newEvent;

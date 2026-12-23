@@ -29,7 +29,9 @@ function builtIn(name){
 async function setClip(key,file){
  const clip=file&&await readClip(key.split(':')[0],file),old=clips[key];
  if(clip)clips[key]=clip;else delete clips[key];
- if(old){old.player.pause();URL.revokeObjectURL(old.player.src)}
+ if(!old)return;
+ if(voice?.player===old.player)voice=null;
+ old.player.pause();URL.revokeObjectURL(old.player.src)
 }
 async function readClip(kind,file){
  const film=kind==='film',ending=(file.name.match(/\.([a-z0-9]+)$/i)?.[1]||'').toLowerCase().replace('m4v','mp4');
@@ -49,12 +51,23 @@ async function readClip(kind,file){
 
 // Where music comes from: the award's own file, then the one for the whole event. One track alone plays for the nominees and the winner.
 const musicKey=(kind,award)=>[kind,...musicKinds.filter(other=>other!==kind)].flatMap(kind=>[clipKey(kind,award),kind]).find(key=>clips[key]);
-// What belongs to a slide
+// What belongs to a slide. The achievement slides keep the music of their winner.
 function trackOf(slide){
- if(slide.kind==='page'||slide.award&&!slide.award.music)return null;
- const own=clips[musicKey(slide.kind==='group'?'music':'winnerMusic',slide.award)];
- // A little below full volume, because most tracks are recorded loud.
- return own?{own,level:.8,rise:slide.kind==='title'?0:slide.kind==='group'?1.4:slide.from?1:1.2}:null
+ if(slide.award&&!slide.award.music)return null;
+ const own=clips[musicKey(slide.kind==='group'?'music':'winnerMusic',slide.award)],title=slide.kind==='title',set=tuned(slide.award);
+ // Below full volume, because most tracks are recorded loud. During an award it leaves room for the host's voice.
+ return own?{own,level:(title?set.titleVolume:set.volume)/100,rise:title?0:slide.kind==='group'?set.rise:set.rise/1.4}:null
+}
+// Music starts on the first slide of an award and plays on through its reveals. PowerPoint has to know for how many slides.
+function musicRuns(slides){
+ const runs=new Map();let run=null,award=null;
+ for(const slide of slides){
+  const track=trackOf(slide),key=mediaKey(track);
+  if(run&&slide.award&&slide.award===award&&key===run.key)run.slides++;
+  else{run=track&&{...track,key,slides:1};if(run)runs.set(slide,run)}
+  award=slide.award
+ }
+ return runs
 }
 const hasMusic=()=>[...model.awards.map(award=>({kind:'group',award})),...model.opening||model.closing?[{kind:'title'}]:[]].some(trackOf);
 // The built-in loops are navy. Other colours and an own picture keep a still background.
@@ -63,7 +76,8 @@ function filmOf(slide){
  if(slide.kind==='page'||!model.look.moving||model.look.style!=='navy'||model.look.background)return null;
  return {name:slide.kind==='title'?'ribbons':'sky'}
 }
-const mediaKey=item=>item&&(item.own||item.name),fileOf=async item=>item.own||await builtIn(item.name);
+// The same file in two places counts as one, so the music does not start again halfway through an award.
+const mediaKey=item=>item&&(item.own?item.own.name+'/'+item.own.file.size:item.name),fileOf=async item=>item.own||await builtIn(item.name);
 // The files a set of slides plays. One that cannot be loaded is left out, so the slides still work without it.
 async function mediaFor(slides){
  const media=new Map();let missing=false;
@@ -88,38 +102,41 @@ async function warmUp(){
  warming=false
 }
 
-// Sound. Music belongs to its slide: it starts with the slide, repeats, and fades away when the presenter presses once.
-let voice=null,hushed=false,muted=false;   // What is playing, and whether this slide has gone quiet
-let sound=null;                            // Made for the first recording, so music can be recorded and heard at once
+// Sound. A track repeats and plays on from slide to slide, so a reveal never interrupts it. Only another track takes its place.
+let voice=null,muted=false;   // What is playing
+let sound=null;               // Made for the first recording, so music can be recorded and heard at once
 const ramps=new Map(),wired=new WeakSet(),start=player=>{player.play()?.catch(()=>{})};
-function ramp(player,to,seconds,curve=1,then=null){
+function ramp(player,to,seconds,then=null){
  clearInterval(ramps.get(player));
  const from=player.volume,began=performance.now(),step=()=>{
   const k=seconds?Math.min(1,(performance.now()-began)/1000/seconds):1;
-  player.volume=to+(from-to)*(1-k)**curve;
+  player.volume=to+(from-to)*(1-k)**(to<from?1.5:1);   // Falls softly, rises evenly
   if(k===1){clearInterval(ramps.get(player));ramps.delete(player);then?.()}
  };
  ramps.set(player,setInterval(step,30));step()
 }
-function stopTrack(seconds=.2){
- const player=voice?.player;voice=null;
- if(player&&!player.paused)ramp(player,0,seconds,1,()=>player.pause())
-}
+// Once a recording was made, the mute button only turns off the speaker, so a video always has its music.
+const loudness=track=>muted&&!sound?0:track.level;
+function quiet(player,seconds){if(player&&!player.paused)ramp(player,0,seconds,()=>player.pause())}
+function stopTrack(seconds=.2){quiet(voice?.player,seconds);voice=null}
+const pauseTrack=()=>quiet(voice?.player,.25);
 async function startTrack(track,at=0){
- stopTrack();hushed=false;
+ if(track&&voice&&mediaKey(voice.track)===mediaKey(track)){
+  const {player}=voice;voice.track=track;
+  if(player){if(player.paused)start(player);ramp(player,loudness(track),.4)}
+  return
+ }
+ // The old track fades out while the new one rises.
+ stopTrack(1.2);
  if(!track)return;
  const own=voice={track,player:null};
- let file;try{file=await fileOf(track)}catch{return}
- if(voice!==own||!running||hushed)return;   // The show has moved on
+ const file=await fileOf(track);
+ if(voice!==own)return;             // The show has moved on
+ if(!running){voice=null;return}
  const player=own.player=file.player;
- wire(player);clearInterval(ramps.get(player));player.volume=0;player.muted=muted&&!sound;player.currentTime=player.duration?at%player.duration:0;
- start(player);ramp(player,track.level,track.rise);updateButtons()
+ wire(player);clearInterval(ramps.get(player));player.volume=0;player.currentTime=player.duration?at%player.duration:0;
+ start(player);ramp(player,loudness(track),track.rise)
 }
-function hush(){
- const player=voice?.player;hushed=true;
- if(player)ramp(player,0,.95,1.5,()=>player.pause())
-}
-const sounding=()=>!hushed&&!!voice?.player&&!voice.player.paused;
 function wire(player){
  if(!sound||wired.has(player))return;
  const source=sound.context.createMediaElementSource(player);
@@ -127,8 +144,8 @@ function wire(player){
 }
 function setMuted(value){
  muted=value;
- if(sound)sound.speaker.gain.value=value?0:1;
- for(const [key,clip] of Object.entries(clips))if(key!=='film')clip.player.muted=value&&!sound;
+ if(sound)sound.speaker.gain.setTargetAtTime(value?0:1,sound.context.currentTime,.15);
+ else if(voice?.player&&!voice.player.paused)ramp(voice.player,loudness(voice.track),.5);
  $('audio').textContent=value?'Unmute':'Mute'
 }
 

@@ -122,14 +122,15 @@ const DrawRules=(()=>{
   return {each,cell,reach,touch:.22*reach,snap:.78*reach,bend:1800*reach}
  }
  // The winner is already fixed. Randomise the motion independently, from where the wheel
- // stopped last time. The browser interpolates between samples.
- function motion(count,chosen,random=()=>pick(10000)/10000,from=0){
+ // stopped last time. The browser interpolates between samples. A longer spin is no faster: it makes
+ // more turns and takes more time to slow down.
+ function motion(count,chosen,random=()=>pick(10000)/10000,from=0,length=1){
   const between=(low,high)=>low+(high-low)*random();
   const {cell,reach,touch,snap}=pegs(count),pull=between(.018,.042);
-  const speeds=[0,1,between(.3,.5),between(.84,1)],lasting=[between(.5,.7),between(.8,1.2),between(.5,.75)];
+  const speeds=[0,1,between(.3,.5),between(.84,1)],lasting=[between(.5,.7),between(.8,1.2),between(.5,.75)].map(time=>time*length);
   // A free wheel loses speed in proportion to its speed, so each name stays under the pointer
   // a little longer than the one before. The last peg then catches the wheel and bends the pointer.
-  const air=Math.min(1.12,5/Math.log(4.5/cell))*between(.94,1.06),caught=touch+snap/2,over=cell/2+snap/2;
+  const air=Math.min(1.12,5/Math.log(4.5/cell))*between(.94,1.06)*length,caught=touch+snap/2,over=cell/2+snap/2;
   // How much further it would roll without that peg. This sets how long the last name stays.
   const stay=between(1.25,1.5)/air;
   let low=0,roll=1;

@@ -3,18 +3,18 @@
 const cueWords='And the award goes to…';
 const lookDefaults={
  style:'navy',base:'#0b3654',accent:'#ffd470',   // A colour style, or 'custom' with its own two colours
- font:'Baskerville Old Face',
+ font:'Baskerville Old Face',textFont:'Arial',
+ text:'#fff9ed',first:'#ffd470',second:'#dbe9f5',third:'#f2ad79',   // Small lettering, and the first three places
  background:'',shade:40,                         // Own picture and how much to darken it, in percent
  logo:'',logoStyle:'original',                   // '', 'sample' or a picture. Original, white or panel
  filmRing:false,                                 // The winner video already draws a ring around the photo
  moving:true                                     // Moving background
 };
-const rates=[.75,1,1.25,1.5,2],walks=[0,10,15,20,30,45,60,90,120],leads=[0,8,10,15,20,30,45,60];   // 0 waits for the presenter
 const programmes=['PhD','MSc'];
 
 function emptyModel(values={}){
  return {event:'',organisation:'',cue:cueWords,opening:null,closing:null,awards:[],people:[],picks:{},scores:{},byScore:{},
-  display:{},rate:1,walk:0,lead:0,look:{...lookDefaults},warnings:[],filename:'',sample:false,...values}
+  display:{},tune:{},awardTune:{},words:{},rate:1,walk:0,lead:0,look:{...lookDefaults},warnings:[],filename:'',sample:false,...values}
 }
 let model=emptyModel(),active=0;
 
@@ -31,10 +31,12 @@ function matching(defaults,given,max=200){
  }
  return result
 }
+// A font name goes into the preview and the PowerPoint file as it is.
+const fontName=text=>text.replace(/["'\\;<>{}]/g,'').trim().slice(0,60);
 function readAward(given){
  const award=makeAward({...matching(awardDefaults,given),id:words(given.id,60)});
  if(!selections[award.select])award.select='single';
- if(!reveals[award.reveal])award.reveal='suspense';
+ if(!reveals.includes(award.reveal))award.reveal='suspense';
  if(!['q1','wos','any'].includes(award.index))award.index='q1';
  // Older setups only say whether 1st place comes last.
  if(!['up','down'].includes(award.order))award.order=given.lastFirst===true?'up':'';
@@ -44,7 +46,8 @@ function readLook(given){
  const look=matching(lookDefaults,given);
  look.background=pictureData(given?.background);
  look.logo=given?.logo==='sample'?'sample':pictureData(given?.logo);
- for(const key of ['base','accent'])if(!/^#[0-9a-f]{6}$/i.test(look[key]))look[key]=lookDefaults[key];
+ for(const key of ['base','accent','text','first','second','third'])if(!/^#[0-9a-f]{6}$/i.test(look[key]))look[key]=lookDefaults[key];
+ for(const key of ['font','textFont'])look[key]=fontName(look[key])||lookDefaults[key];
  if(!colourStyles[look.style])look.style='navy';
  if(!['original','white','panel'].includes(look.logoStyle))look.logoStyle='original';
  look.shade=Math.min(90,Math.max(0,look.shade));
@@ -98,15 +101,16 @@ function readModel(saved){
    flags:own(item.flags),removed:own(item.removed),papers:(Array.isArray(item.papers)?item.papers:[]).filter(isObject).map(readPaper),papersEdited:!!item.papersEdited,manual:!!item.manual,entries})
  }
  for(const key of ['picks','scores','byScore','display'])if(isObject(given[key]))next[key]=structuredClone(given[key]);
- next.rate=rates.includes(given.rate)?given.rate:1;
- next.walk=walks.includes(given.walk)?given.walk:0;
- next.lead=leads.includes(given.lead)?given.lead:0;
+ for(const item of tuneItems)if(item.kept==='event')next[item.key]=tuneValue(item,Number(given[item.key])*(item.times||1))/(item.times||1);
+ next.tune=readTune(given.tune);
+ if(isObject(given.awardTune))for(const [id,values] of Object.entries(given.awardTune))next.awardTune[id]=readTune(values,true);
+ for(const key of Object.keys(phrases)){const own=words(given.words?.[key],80);if(own.trim())next.words[key]=own}
  cleanChoices(next);
  return next
 }
 // Forget choices for people or awards that are no longer there.
 function cleanChoices(state){
- for(const map of [state.picks,state.scores,state.byScore,state.display])
+ for(const map of [state.picks,state.scores,state.byScore,state.display,state.awardTune])
   for(const id of Object.keys(map))if(!state.awards.some(award=>award.id===id))delete map[id];
  for(const award of state.awards){
   const ids=pickIds(state.picks[award.id]).filter(id=>state.people.some(person=>person.id===id&&person.flags.includes(award.id)));
@@ -130,11 +134,15 @@ const rate=()=>Number(model.rate)||1;
 const walk=()=>Number(model.walk)||0;
 const lead=()=>Number(model.lead)||0;
 
-// Text below the winner's name
+// Text below the winner's name. An award can have a pattern of its own. A part between two slashes stays away when its value is missing.
+const belowStandard=award=>award.select==='papers'?'{programme} / {index} / Impact factor {factor}':'{programme} / {organisation}';
 function sublineOf(person,award){
  const paper=award.select==='papers'?bestPaper(person,award):null;
- const parts=paper?[person.program,{q1:'WoS Q1',wos:'WoS indexed'}[paper.rank],'Impact factor '+paper.factor]:
-  [person.program,person.organisation||model.organisation];
+ const values={programme:person.program,organisation:person.organisation||model.organisation,index:{q1:'WoS Q1',wos:'WoS indexed'}[paper?.rank],factor:paper?.factor};
+ const parts=(award.below.trim()||belowStandard(award)).split('/').map(part=>{
+  const names=[...part.matchAll(/\{(\w+)\}/g)].map(([,name])=>name.toLowerCase());
+  return names.every(name=>values[name])?part.replace(/\{(\w+)\}/g,(whole,name)=>values[name.toLowerCase()]).trim():''
+ });
  return parts.filter(Boolean).join('   /   ')
 }
 function detailOf(person,award){
@@ -144,12 +152,13 @@ function detailOf(person,award){
 
 // Every slide of an award, in the order the audience sees them. Each one becomes one PowerPoint slide.
 function slidesFor(award,neutral=false){
- const ordered=neutral?[]:winners(award),slides=[],together=award.reveal==='group';
- for(const {people,winner,showGroup} of roundsFor(audience(award,neutral),revealOrder(ordered,award),award)){
-  if(showGroup&&people.length)slides.push({kind:'group',award,people,winner:together?null:winner,ordered});
+ const ordered=neutral?[]:winners(award),slides=[];
+ for(const {people,winner} of roundsFor(audience(award,neutral),revealOrder(ordered,award),award)){
+  // "Winner" is who the lineup leads to. It "returns" after a reveal. Where it does not, the next winner follows directly.
+  if(slides.length?award.again&&(people.length>1||award.lastAgain):people.length)slides.push({kind:'group',award,people,winner,ordered,returns:slides.length>0});
   if(!winner)continue;
-  // The portrait grows out of the slide before. After another recipient, it takes the place of the portrait that is there.
-  slides.push({kind:'winner',award,winner,ordered,from:together?null:slides.at(-1)});
+  // The portrait comes here from the lineup, or after another winner.
+  slides.push({kind:'winner',award,winner,ordered,from:slides.at(-1)});
   if(award.pages)for(const page of achievementPages(winner,award))slides.push({kind:'page',award,winner,page})
  }
  return slides

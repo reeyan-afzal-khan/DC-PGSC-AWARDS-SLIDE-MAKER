@@ -1,5 +1,6 @@
 'use strict';
 // Awards, ranking, layouts and reveal order. Nothing in this file touches the page.
+// "Set" holds the values from Settings > Layout, see tune.js.
 const maxNominees=24;
 const selections={
  single:'One winner',
@@ -7,20 +8,20 @@ const selections={
  places:'Ranked places (1st, 2nd, 3rd…)',
  papers:'Ranked by journal impact factor'
 };
-const reveals={
- suspense:'One at a time, with a pause before each winner',
- group:'Everyone together first, then one by one'
-};
+const reveals=['suspense','group'];   // With an announcement before each winner, or without one
 const awardDefaults={
  title:'',label:'',           // Slide title and the short name on its tab
  select:'single',             // One of selections
  reveal:'suspense',           // One of reveals
  heading:'Nominees',note:'',  // Lines above the photos
  caption:'Award recipient',   // Line above the name when there is no ranking
+ below:'',                    // Own pattern for the line below the name, see belowStandard
  places:'',                   // Own names for the places, separated by commas
  order:'',                    // 'up' ends with 1st place, 'down' starts with it. Empty: up for impact factors, down for places
  announcePlaces:true,         // Each nominee slide of a ranked award names its place, "The second-place award goes to…"
- selectedOnly:false,          // Group slide shows the recipients, not every nominee
+ selectedOnly:false,          // The lineup shows the recipients, not every nominee
+ again:true,                  // The remaining nominees come back after each winner
+ lastAgain:true,              // Also when only one of them is left
  only:[],                     // Programmes that can win. Empty means everyone
  column:'',                   // Workbook column that nominates people for this award
  pages:false,pagesTitle:'Achievements',
@@ -130,6 +131,15 @@ function ordinal(rank){
  const n=rank%100;
  return rank+(n>=11&&n<=13?'th':['th','st','nd','rd'][rank%10]||'th')
 }
+// Words that the slides add by themselves. An event can have its own, for example in another language.
+const phrases={
+ place:{name:'Announcement of a place',text:'The {place} award goes to…',help:'{place} stands for its name, such as second-place'},
+ joint:{name:'Shared place',text:'Joint'},
+ top:{name:'Beside 1st place by impact factor',text:'Highest impact factor'},
+ recipient:{name:'Below the portrait on an achievement slide',text:'award recipient'},
+ page:{name:'Page number of an achievement slide',text:'Page {page} of {pages}',help:'{page} and {pages} stand for the numbers'}
+};
+const phrase=(key,state,values={})=>(state.words?.[key]||phrases[key].text).replace(/\{(\w+)\}/g,(whole,name)=>values[name]??whole);
 const ownPlaces=award=>String(award.places||'').split(/[,;\n]/).map(name=>name.trim());
 const placeName=(rank,award)=>ownPlaces(award)[rank-1]||ordinal(rank)+' place';
 // The announcement before each place, as in "The joint second-place award goes to…". Own names stay as they are, "The Silver award goes to…".
@@ -137,19 +147,18 @@ const placeWords='first second third fourth fifth sixth seventh eighth ninth ten
 const announcesPlaces=award=>isRanked(award)&&award.reveal!=='group'&&award.announcePlaces;
 function placeOf(person,ordered,award,state){
  const {rank,joint}=standing(person,ordered,award,state);
- return (joint?'joint ':'')+(ownPlaces(award)[rank-1]||(placeWords[rank-1]||ordinal(rank))+'-place')
+ return (joint?phrase('joint',state).toLowerCase()+' ':'')+(ownPlaces(award)[rank-1]||(placeWords[rank-1]||ordinal(rank))+'-place')
 }
 function announcement(award,winner,ordered,state){
- if(!winner)return '';
- return announcesPlaces(award)?'The '+placeOf(winner,ordered,award,state)+' award goes to…':state.cue
+ if(!winner||award.reveal==='group')return '';
+ return announcesPlaces(award)?phrase('place',state,{place:placeOf(winner,ordered,award,state)}):state.cue
 }
-const medals=['','#FFD470','#DBE9F5','#F2AD79'];
 function placement(person,ordered,award,state){
  const own=person.entries?.[award.id]?.caption;
  if(!isRanked(award))return {rank:0,caption:own??award.caption,px:25.4};
  const {rank,joint}=standing(person,ordered,award,state);
- const caption=(joint?'Joint ':'')+placeName(rank,award)+(award.select==='papers'&&rank===1?'   /   Highest impact factor':'');
- return {rank,caption:own??caption,color:medals[rank]||'#FFF8E9',px:rank===1?31.4:rank===2?28:25.4}
+ const caption=(joint?phrase('joint',state)+' ':'')+placeName(rank,award)+(award.select==='papers'&&rank===1?'   /   '+phrase('top',state):'');
+ return {rank,caption:own??caption,px:rank===1?31.4:rank===2?28:25.4}
 }
 // The private selection never changes the order of the nominee photos.
 function arrange(people,display={}){
@@ -166,40 +175,39 @@ function arrange(people,display={}){
  return result
 }
 
-// Photo positions on a 1280 x 720 slide: [centre x, centre y, diameter, label width]
+// Rows of a lineup, without one that would stay empty. One row alone holds up to twelve people.
 function rowsFor(count,style='auto'){
- if(count>12)return 3;
- return count>1&&(style==='two'||(style!=='one'&&count>5))?2:1
+ const wanted={two:2,three:3}[style];
+ if(wanted)return Math.ceil(count/Math.ceil(count/wanted))||1;
+ return count>12?3:style!=='one'&&count>5?2:1
 }
-function layout(count,style='auto'){
+// Middle of the first row and distance to the next one, for one, two and three rows
+const rowPlaces=[,[380,0],[274,252],[244,174]];
+// Photo positions on a 1280 x 720 slide: [centre x, row, diameter, label width]
+function layout(count,style='auto',{photo=100,spread=100}={}){
  if(!count)return [];
- const rows=rowsFor(count,style),size=Math.ceil(count/rows);
- const [widest,largest,share,centres]={
-  1:[398,248,.758,[390]],
-  2:[315,143,.72,[282,522]],
-  3:[300,92,.66,[247,421,595]]
- }[rows];
- return centres.flatMap((y,row)=>{
-  const left=count-row*size,inRow=Math.max(0,Math.min(size,left));
-  const pitch=Math.min(widest,1210/Math.max(1,inRow)),diameter=Math.min(largest,pitch*share);
-  return Array.from({length:inRow},(_,i)=>[640+(i-(inRow-1)/2)*pitch,y,diameter,Math.min(380,pitch-9)])
+ const rows=rowsFor(count,style),size=Math.ceil(count/rows),larger=photo/100,wider=spread/100;
+ const [widest,largest,share]=[,[398,248,.758],[315,134,.72],[300,86,.66]][rows];
+ // Photos can grow until their rings touch.
+ const pitchOf=people=>Math.min(widest*wider,1210/people),diameter=Math.min(largest*larger,size>1?pitchOf(size)*Math.min(.758,share*larger):largest*larger);
+ return Array.from({length:count},(_,i)=>{
+  const row=Math.floor(i/size),inRow=Math.min(size,count-row*size),pitch=pitchOf(inRow);
+  return [640+(i-row*size-(inRow-1)/2)*pitch,row,diameter,Math.min(380*Math.max(1,wider),pitch-9)]
  })
 }
 
-// One round per recipient. A group reveal shows the nominees once, then each recipient in turn.
-// The last person left needs no nominee slide, because everybody already knows who is next. 1st place still gets its announcement.
+// One round per recipient, in every kind of award: first the lineup, then the recipient. Whoever has received the award is not in the next lineup.
 function roundsFor(people,ordered,award){
- const seen=new Set(),rounds=[];
- for(const winner of ordered.length?ordered:[null]){
-  const remaining=people.filter(person=>!seen.has(person.id));
-  if(winner&&!remaining.some(person=>person.id===winner.id))throw Error('Check the selections for '+tabName(award)+' before presenting.');
-  rounds.push({people:remaining,winner,showGroup:!rounds.length||award.reveal!=='group'&&(remaining.length>1||buildsUp(award))});
-  if(winner)seen.add(winner.id)
- }
- return rounds
+ const seen=new Set();
+ return (ordered.length?ordered:[null]).map(winner=>{
+  const waiting=people.filter(person=>!seen.has(person.id));
+  if(winner&&!waiting.some(person=>person.id===winner.id))throw Error('Check the selections for '+tabName(award)+' before presenting.');
+  if(winner)seen.add(winner.id);
+  return {people:waiting,winner}
+ })
 }
 // Impact factors build up to the highest one, unless the operator chose otherwise.
 const buildsUp=award=>isRanked(award)&&(award.order?award.order==='up':award.select==='papers');
 const revealOrder=(ordered,award)=>buildsUp(award)?[...ordered].reverse():ordered;
-// Seconds between two nominees as they appear. Large groups come in faster.
-const staggerFor=count=>[0,.54,.54,.5,.46,.45,.4,.35,.32,.295,.27][count]??2.7/count;
+// Seconds between two nominees as they appear. Large groups come in faster, and so does a lineup that the audience has seen before.
+const staggerFor=(count,returns)=>returns?Math.min(.12,.9/count):[0,.54,.54,.5,.46,.45,.4,.35,.32,.295,.27][count]??2.7/count;

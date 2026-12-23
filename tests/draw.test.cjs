@@ -154,11 +154,28 @@ test('a spin starts where the wheel stopped, and the pointer follows it to the w
   assert.equal(bends.at(-1).angle,0);assert.equal(bends.at(-1).time,seconds)
  }
 });
+test('a shorter or longer spin lands on the winner at the same speed',()=>{
+ for(const count of [1,2,12,40,100,600])for(const value of [0,.5,.9999]){
+  const chosen=Math.floor(count*.7),spins=[.4,1,2.5].map(length=>rules.motion(count,chosen,()=>value,-.37,length));
+  const fastest=spins.map(({frames})=>Math.max(...frames.slice(1).map(({time,angle},i)=>(angle-frames[i].angle)/(time-frames[i].time))));
+  spins.forEach(({frames,reveal,seconds},i)=>{
+   const {passes,ticks}=rules.pointer(frames,count);
+   assert.equal(passes.at(-1).person,chosen);
+   if(count>1)assert.ok(reveal-passes.at(-1).time>1.5);
+   if(i)assert.ok(seconds>1.25*spins[i-1].seconds);
+   assert.ok(seconds>4&&seconds<30);
+   assert.ok(Math.abs(fastest[i]/fastest[1]-1)<.35);
+   ticks.forEach(({time},k)=>{if(k)assert.ok(time-ticks[k-1].time>.02)})
+  })
+ }
+});
 test('the last names stay under the pointer longer and longer',()=>{
  for(const count of [12,40,100]){
-  const {frames,reveal}=rules.motion(count,5,()=>.5),times=[...rules.pointer(frames,count).passes.slice(-5).map(p=>p.time),reveal];
+  for(const length of [.4,1,2.5]){
+  const {frames,reveal}=rules.motion(count,5,()=>.5,0,length),times=[...rules.pointer(frames,count).passes.slice(-5).map(p=>p.time),reveal];
   const stays=times.slice(1).map((time,i)=>time-times[i]);
   stays.forEach((stay,i)=>{if(i)assert.ok(stay>stays[i-1])})
+  }
  }
 });
 test('the ticks follow the pegs, never too many to hear, and slow down with the wheel',()=>{

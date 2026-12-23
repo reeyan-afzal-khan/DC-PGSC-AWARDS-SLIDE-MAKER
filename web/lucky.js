@@ -6,6 +6,24 @@ const luckyDrawFiles=(()=>{
  const dialogs=()=>!!document.querySelector('dialog[open]');
  let data=rules.sample(),working=false,historyView=false,volatile=false,ready=false;
  let pending=null,checked='',syncError='',lastCheck=0,version='';
+ // What the host can set. Only what differs from the standard is kept, in this browser like the list.
+ // An empty text stands for the standard one, and {n} for a number.
+ const percent={unit:'%',standard:100,step:5},words=Object.entries({
+  heading:['Heading before a spin','Ready to spin'],button:['Button','Spin the wheel'],again:['Button for the next spin','Spin again'],
+  draw:['Above a spin','Draw {n}','{n} stands for the number'],spinning:['While it spins','Spinning…'],winner:['Above a winner','Winner {n}'],left:['Below the name','{n} participants remaining']
+ }).map(([key,[name,text,help]])=>({key,name,text,help,standard:''}));
+ const options=[
+  {key:'length',name:'Length of a spin',...percent,low:40,high:250},
+  {key:'pause',name:'Next spin possible after',standard:2.5,low:.5,high:30,step:.5,unit:'s',help:'From the moment the name appears'},
+  {key:'sound',name:'Sounds',standard:'both',options:{both:'Wheel and fanfare',wheel:'Only the wheel',win:'Only the fanfare'}},
+  {key:'volume',name:'Volume',...percent,low:0,high:100},
+  {key:'confetti',name:'Confetti',...percent,low:0,high:300},
+  {key:'counted',name:'Show how many are left',standard:true},...words
+ ],optionOf=Object.fromEntries(options.map(item=>[item.key,item]));
+ let chosenOptions={};
+ const set=key=>chosenOptions[key]??optionOf[key].standard,number=n=>String(n).padStart(2,'0');
+ const say=(key,n)=>(set(key)||optionOf[key].text).replace('{n}',n);
+ const left=(n,end='')=>!set('counted')?'':set('left')?say('left',n):plural(n,'participant')+end;
 
  function notice(message=''){
   $('drawNotice').hidden=!message;$('drawNotice').textContent=message;syncStatus()
@@ -35,6 +53,9 @@ const luckyDrawFiles=(()=>{
   try{
    const saved=await store.get('luckyDraw');
    if(saved)data=saved;
+   const kept=await store.get('drawOptions')||{};
+   for(const item of options)if(Object.hasOwn(kept,item.key))keepOption(item,kept[item.key]);
+   fillOptions();
    stageBox.classList.toggle('animated',!!await store.get('spinAnyway'));playSky();
    hush(!!await store.get('drawMuted'))
   }catch{
@@ -92,7 +113,7 @@ const luckyDrawFiles=(()=>{
  }
  function lockDraw(locked){
   working=locked;
-  for(const id of ['awardsTab','drawImport','drawForms','drawReset','drawClear','drawSync','drawApply','drawCancel','formsClose','formsConnect','formsChange','formsUpload','formsPreview','formsLink','formsPaste','drawDownload','drawToggle','showEligible','showWinners'])$(id).disabled=locked;
+  for(const id of ['awardsTab','drawImport','drawForms','drawReset','drawClear','drawSync','drawApply','drawCancel','formsClose','formsConnect','formsChange','formsUpload','formsPreview','formsLink','formsPaste','drawDownload','drawToggle','drawOptions','drawTry','showEligible','showWinners'])$(id).disabled=locked;
   if(locked)spin.disabled=true;
   else{
    spin.disabled=!rules.remaining(data).length||!!syncError;
@@ -133,12 +154,36 @@ const luckyDrawFiles=(()=>{
   list.scrollTop=winners?list.scrollHeight:0
  }
  const pool=()=>rules.remaining({...data,people:rules.labelled(data.people)});
- $('drawToggle').onclick=()=>{
-  const expand=$('drawPanel').hidden;
-  $('drawPanel').hidden=!expand;
-  $('drawToggle').setAttribute('aria-expanded',expand);
-  showList(historyView)
- };
+ // The list and the settings share the place beside the stage.
+ function showPanel(chosen){
+  for(const [panel,button] of [['drawPanel','drawToggle'],['drawSettings','drawOptions']]){
+   const open=panel===chosen&&$(panel).hidden;
+   $(panel).hidden=!open;$(button).setAttribute('aria-expanded',open)
+  }
+  showList(historyView);fillOptions()
+ }
+ $('drawToggle').onclick=()=>showPanel('drawPanel');
+ $('drawOptions').onclick=()=>showPanel('drawSettings');
+
+ // The settings of the draw. New words show at once, and the rest counts from the next spin.
+ function keepOption(item,value){
+  const next=value===undefined?item.standard:tuneValue(item,value);
+  if(next===item.standard)delete chosenOptions[item.key];else chosenOptions[item.key]=next
+ }
+ const optionRows=options.map(item=>controlRow(item,'draw',value=>{keepOption(item,value);optionsChanged()},()=>set(item.key))),lasting=make('small');
+ optionRows[0].row.append(lasting);$('drawRows').append(...optionRows.map(({row})=>row));
+ function fillOptions(){
+  DrawSounds.volume(set('volume')/100);
+  if($('drawSettings').hidden)return;
+  options.forEach((item,i)=>optionRows[i].fill(Object.hasOwn(chosenOptions,item.key)));
+  $('drawStandard').disabled=!Object.keys(chosenOptions).length;
+  lasting.textContent=DrawWheel.still()?'':'The name appears after about '+plural(Math.round(rules.motion(pool().length||12,0,()=>.5,0,set('length')/100).reveal),'second')
+ }
+ function optionsChanged(){
+  store.set('drawOptions',Object.keys(chosenOptions).length?chosenOptions:null).catch(()=>{});
+  fillOptions();if(!working)renderDraw(true)
+ }
+ $('drawStandard').onclick=()=>{chosenOptions={};optionsChanged()};
  $('showEligible').onclick=()=>showList(false);
  $('showWinners').onclick=()=>showList(true);
 
@@ -173,9 +218,9 @@ const luckyDrawFiles=(()=>{
    DrawWheel.show(displayed,slot)
   }
   stageBox.classList.toggle('revealed',!!last);
-  const count=n?plural(n,'participant')+' remaining':data.people.length?'Everyone has won':'Waiting for participants';
-  if(last)display('Winner '+String(data.winners.length).padStart(2,'0'),last.label,count,n?'Spin again':'Draw complete');
-  else display('Draw 01',n?'Ready to spin':'Lucky draw',count,'Spin the wheel')
+  const count=n?left(n,' remaining'):data.people.length?'Everyone has won':'Waiting for participants';
+  if(last)display(say('winner',number(data.winners.length)),last.label,count,n?say('again'):'Draw complete');
+  else display(say('draw',number(1)),n?say('heading'):'Lucky draw',count,say('button'))
  }
 
  // Open the workbook privately and ask the host to check the mapping before committing.
@@ -368,24 +413,39 @@ const luckyDrawFiles=(()=>{
   if(!eligible.length)return;
   const chosen=rules.pick(eligible.length),winner={...eligible[chosen],time:Date.now(),slot:chosen};
   await save({...data,winners:[...data.winners,winner]});
+  await turn(eligible,chosen,say('draw',number(data.winners.length)),()=>renderDraw(true))
+ }
+ // Turn to a person who is already chosen, with the sounds and the confetti that are wanted.
+ async function turn(people,chosen,title,reveal){
   stageBox.classList.remove('revealed');stageBox.classList.add('spinning');
   // Screen readers wait for the winner instead of reading every name that goes past.
   $('drawMessage').setAttribute('aria-busy',true);
-  display('Draw '+String(data.winners.length).padStart(2,'0'),'Spinning…',plural(eligible.length,'participant'),'Spinning…');
-  try{await DrawWheel.spin(eligible,chosen,DrawSounds.spin,({label})=>{$('drawHeadline').textContent=label})}
-  finally{renderDraw(true);$('drawMessage').setAttribute('aria-busy',false)}
-  DrawSounds.win();
+  display(title,say('spinning'),left(people.length),say('spinning'));
+  try{await DrawWheel.spin(people,chosen,set('sound')==='win'?()=>{}:DrawSounds.spin,({label})=>{$('drawHeadline').textContent=label},set('length')/100)}
+  finally{reveal();$('drawMessage').setAttribute('aria-busy',false)}
+  DrawSounds.win(set('sound')!=='wheel');
   if(DrawWheel.still())return;
   // Give the winner a moment. A second press must not replace the name straight away.
-  confetti();await new Promise(done=>setTimeout(done,2500))
+  confetti(set('confetti')/100);await new Promise(done=>setTimeout(done,set('pause')*1000))
  }
  // The first time, the sound card takes a tenth of a second to open. Begin while the button is still going down.
- spin.onpointerdown=()=>{DrawSounds.open();DrawSounds.rest()};
+ spin.onpointerdown=$('drawTry').onpointerdown=()=>{DrawSounds.open();DrawSounds.rest()};
+ async function go(task){
+  DrawSounds.open();await run(task);DrawSounds.rest();
+  stageBox.classList.remove('spinning')
+ }
  spin.onclick=async()=>{
-  DrawSounds.open();await run(drawWinner);DrawSounds.rest();
-  stageBox.classList.remove('spinning');
+  await go(drawWinner);
   if(document.activeElement===document.body)spin.focus({preventScroll:true})
  };
+ // A spin to try the settings. Nobody wins, and nothing is saved.
+ $('drawTry').onclick=()=>go(async()=>{
+  const people=pool().length?pool():rules.labelled(rules.sample().people),chosen=rules.pick(people.length),title='Trial spin';
+  try{
+   await turn(people,chosen,title,()=>{stageBox.classList.add('revealed');display(title,people[chosen].label,'Nobody has won',say('spinning'))});
+   if(DrawWheel.still())await new Promise(done=>setTimeout(done,2000))   // Long enough to read
+  }finally{renderDraw()}
+ });
 
  $('drawFull').onclick=async()=>{
   DrawSounds.open();   // Some projectors take a moment before their speakers play
